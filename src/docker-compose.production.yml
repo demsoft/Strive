@@ -30,7 +30,14 @@ services:
       - Authentication__NoSslRequired=true
       - Authentication__Issuer=https://${FRONTEND_DNS_OR_IP}/account
       # the web app is on another host, IIS does not add CORS headers
-      - Cors__AllowedOrigins=https://${FRONTEND_DNS_OR_IP}
+      - Cors__AllowedOrigins=https://${FRONTEND_DNS_OR_IP}${GOS_HRM_ADDITIONAL_ORIGINS:-}
+      # Loaded only from the existing protected file by deploy/windows/strive.ps1.
+      - HrmIntegration__Enabled=${GOS_HRM_ENABLED:-false}
+      - HrmIntegration__ServiceSecret=${GOS_HRM_SERVICE_SECRET:-}
+      - HrmIntegration__SessionSecret=${GOS_HRM_SESSION_SECRET:-}
+      - HrmIntegration__PortalOrigin=${GOS_HRM_PORTAL_ORIGIN:-}
+      - HrmIntegration__CandidatePortalOrigin=${GOS_HRM_CANDIDATE_ORIGIN:-}
+      - HrmIntegration__MeetingOrigin=${GOS_HRM_MEETING_ORIGIN:-}
       - App__ExtraHosts=${EXTRA_APP_HOSTS:-}
       # TURN is not part of the first release (a relay behind Docker Desktop does not see the client addresses). Without
       # the secret the server hands no TURN servers to the browsers.
@@ -46,6 +53,8 @@ services:
       - App__ConferenceUrl=https://api.${SITE_HOST}/
       - App__SignalrHubUrl=https://api.${SITE_HOST}/signalr
       - App__EquipmentSignalrHubUrl=https://api.${SITE_HOST}/equipment-signalr
+      - App__HrmPortalOrigin=${GOS_HRM_PORTAL_ORIGIN:-}
+      - App__HrmCandidatePortalOrigin=${GOS_HRM_CANDIDATE_ORIGIN:-}
 
   sfu:
     restart: unless-stopped

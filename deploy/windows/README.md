@@ -47,7 +47,8 @@ In PowerShell (run as administrator where noted):
 ```powershell
 git clone https://github.com/demsoft/Strive D:\Deployment\dev\Backend\Strive
 cd D:\Deployment\dev\Backend\Strive
-git checkout feature/accounts          # until it is merged into develop
+git checkout develop
+git pull --ff-only
 
 cd deploy\windows
 .\New-ProductionEnv.ps1 -Domain goserp.co.uk -PublicIp 173.208.144.83
@@ -73,6 +74,81 @@ everybody out.
 5. Recording (if `RECORDING_ENABLED=true`): the record button appears for the moderator; stop it and open the recording.
 
 ## 4. Everyday
+
+### Existing GOS HRM interview integration
+
+The normal Windows stack previously did not pass `HrmIntegration` to the conference API. A build could therefore
+be current and `/health/ready` return 200 while recruitment received a meeting-service 401. Rebuilding that stack
+without its protected integration configuration does not fix this.
+
+Keep a protected JSON file **outside the checkout**, for example `D:\GOSMeet-Private\hrm-integration.json`, with:
+
+```json
+{
+  "ApiOrigin": "https://api.goserp.co.uk",
+  "HrmIntegration": {
+    "Enabled": true,
+    "ServiceSecret": "REUSE THE EXISTING HRM GosMeet.ServiceSecret",
+    "SessionSecret": "RESTORE THE EXISTING SEPARATE MEETING SESSION SECRET",
+    "PortalOrigin": "https://hrm-next.goserp.co.uk",
+    "CandidatePortalOrigin": "https://careers-next.goserp.co.uk",
+    "MeetingOrigin": "https://meet.goserp.co.uk"
+  }
+}
+```
+
+The example keys are deliberately unusable. Restore the actual values from the existing protected installation or
+backup. Do not generate replacement keys for a routine upgrade: changing the service key changes conference IDs;
+changing the session key invalidates active meeting sessions. No HRM `InstanceId` is changed by this launcher.
+Restrict the file's NTFS ACL to administrators and the identities that actually deploy/start this stack. Do not paste
+the file into logs or run expanded `docker compose config` against real secrets.
+
+Set these entries once in the existing ignored `src\.env.production` (preserve all other settings):
+
+```dotenv
+HRM_INTEGRATION_REQUIRED=true
+HRM_INTEGRATION_SETTINGS=D:/GOSMeet-Private/hrm-integration.json
+HRM_APPLICATION_SETTINGS=D:/GOSHRM/staging/api/appsettings.json
+```
+
+The optional `HRM_APPLICATION_SETTINGS` is an existing local HRM settings file used only to compare the service
+identity and origins; it is not mounted or modified. Omit it if HRM is on another host and verify that connection
+separately. Keep the original production environment file and protected JSON together in the deployment backup.
+
+Before an authorised redeploy, record the running image IDs and back up the existing protected configuration.
+Then use the same stack and volumes:
+
+```powershell
+.\strive.ps1 up -RequireHrmIntegration
+```
+
+The launcher passes only the HRM integration fields and exact parent origins to `strive`/`webspa`; it retains the
+existing Mongo, RabbitMQ, identity and media configuration. It rejects missing/invalid protected settings **before**
+changing containers. After up/start/restart it requires the HRM bootstrap to be enabled with the configured origins,
+unauthenticated provisioning to return 401, and the existing service credential to return 400 for a deliberately
+invalid year-2000 request. Neither probe can create a conference or send invitations. Generic service health alone
+is insufficient. A failed check reports deployment failure; it does not silently replace keys or alter HRM flags.
+`restart` cannot apply changed container environment values: use `up` after any approved configuration repair.
+
+To repeat the read-only connection check without restarting anything:
+
+```powershell
+.\Test-HrmIntegration.ps1 -SettingsFile D:/GOSMeet-Private/hrm-integration.json `
+  -HrmSettingsFile D:/GOSHRM/staging/api/appsettings.json
+```
+
+Finally verify one authorised synthetic recruitment schedule/retry/join through HRM, including the candidate portal.
+The negative readiness probe establishes connection/authentication, not Mongo write success or real audio/video.
+If acceptance fails, retain logs without applicant details; restore the previous images and the **same** protected
+configuration. Never delete volumes. No schema migration is needed for this deployment fix. Each future client must
+use its own existing service identity and exact origins; do not copy staging credentials to clients.
+
+Local checks (synthetic settings, no deployed services):
+
+```powershell
+powershell -NoProfile -File .\tests\HrmIntegration.Check.ps1
+python -m unittest discover -s .\tests -p "test_*.py"
+```
 
 ```powershell
 .\strive.ps1 ps                    # status

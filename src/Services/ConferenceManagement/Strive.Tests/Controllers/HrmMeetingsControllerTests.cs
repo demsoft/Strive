@@ -31,6 +31,26 @@ namespace Strive.Tests.Controllers
         private HrmMeetingsController.Provision Draft() => new() { Organization = "org-a", ExternalId = "external-a", Organizer = "staff-a", Title = "Team check-in", StartsAt = DateTimeOffset.UtcNow.AddMinutes(1), EndsAt = DateTimeOffset.UtcNow.AddHours(1), Participants = new[] { "staff-a", "staff-b" } };
         [Fact] public async Task ProvisioningRequiresServiceAuthentication()
         { controller.Request.Headers.Remove("X-GOS-HRM-Service"); Assert.IsType<UnauthorizedObjectResult>(await controller.Create(Draft())); Assert.Null(saved); }
+        [Fact] public async Task DisabledBridgeRejectsTheConfiguredCredentialWithoutCreatingAMeeting()
+        {
+            settings.Enabled = false;
+            var bootstrap = Assert.IsType<OkObjectResult>(controller.Bootstrap());
+            Assert.Contains("\"enabled\":false", System.Text.Json.JsonSerializer.Serialize(bootstrap.Value));
+            Assert.IsType<UnauthorizedObjectResult>(await controller.Create(Draft()));
+            repo.Verify(r => r.FindById(It.IsAny<string>()), Times.Never);
+            repo.Verify(r => r.Create(It.IsAny<Conference>()), Times.Never);
+        }
+        [Fact] public async Task DeploymentProbeChecksAuthenticationBeforeDatesAndNeverTouchesConferences()
+        {
+            var draft = Draft();
+            draft.StartsAt = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            draft.EndsAt = draft.StartsAt.AddHours(1);
+            Assert.IsType<BadRequestResult>(await controller.Create(draft));
+            controller.Request.Headers["X-GOS-HRM-Service"] = new string('x', 64);
+            Assert.IsType<UnauthorizedObjectResult>(await controller.Create(draft));
+            repo.Verify(r => r.FindById(It.IsAny<string>()), Times.Never);
+            repo.Verify(r => r.Create(It.IsAny<Conference>()), Times.Never);
+        }
         [Fact] public async Task CreateReturnsAStableRoomAndSealsAttendeeScope()
         {
             var draft = Draft(); Assert.IsType<OkObjectResult>(await controller.Create(draft));
