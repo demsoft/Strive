@@ -14,6 +14,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import * as coreHub from 'src/core-hub';
+import { selectMusicMode } from 'src/features/settings/selectors';
 import useIsMobile from 'src/hooks/useIsMobile';
 import usePermission from 'src/hooks/usePermission';
 import { RECORDING_CAN_MANAGE } from 'src/permissions';
@@ -22,7 +23,7 @@ import { selectActiveRecording, selectIsRecordingAvailable } from '../selectors'
 
 /**
  * Starts and stops the recording. Recording is always a deliberate choice: it asks for confirmation and tells the
- * moderator that everybody will be notified.
+ * moderator that everybody will be notified. A rehearsal (sound and tracks) is offered only in Music mode.
  */
 export default function RecordButton() {
    const { t } = useTranslation();
@@ -32,6 +33,7 @@ export default function RecordButton() {
    const canManage = usePermission(RECORDING_CAN_MANAGE);
    const available = useSelector(selectIsRecordingAvailable);
    const active = useSelector(selectActiveRecording);
+   const musicMode = useSelector(selectMusicMode);
    const [confirmOpen, setConfirmOpen] = useState(false);
 
    // a recording was finished (saved or failed): show the link now, not only when somebody opens the list
@@ -98,19 +100,23 @@ export default function RecordButton() {
             <DialogTitle>{t('conference.recording.confirm_title')}</DialogTitle>
             <DialogContent>
                <DialogContentText>{t('conference.recording.confirm_text')}</DialogContentText>
-               <DialogContentText sx={{ mt: 2 }} id="recording-rehearsal-text">
-                  {t('conference.recording.rehearsal_text')}
-               </DialogContentText>
+               {musicMode && (
+                  <DialogContentText sx={{ mt: 2 }} id="recording-rehearsal-text">
+                     {t('conference.recording.rehearsal_text')}
+                  </DialogContentText>
+               )}
             </DialogContent>
             <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
                <Button onClick={() => setConfirmOpen(false)}>{t('common:cancel')}</Button>
-               <Button
-                  variant="outlined"
-                  onClick={() => handleConfirm('rehearsal')}
-                  id="recording-confirm-start-rehearsal"
-               >
-                  {t('conference.recording.confirm_start_rehearsal')}
-               </Button>
+               {musicMode && (
+                  <Button
+                     variant="outlined"
+                     onClick={() => handleConfirm('rehearsal')}
+                     id="recording-confirm-start-rehearsal"
+                  >
+                     {t('conference.recording.confirm_start_rehearsal')}
+                  </Button>
+               )}
                <Button variant="contained" onClick={() => handleConfirm('meeting')} id="recording-confirm-start">
                   {t('conference.recording.confirm_start')}
                </Button>
