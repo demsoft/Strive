@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import MonitorHeartOutlinedIcon from '@mui/icons-material/MonitorHeartOutlined';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import LogoutIcon from '@mui/icons-material/Logout';
 import PowerSettingsNewIcon from '@mui/icons-material/PowerSettingsNew';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
@@ -20,7 +21,6 @@ import VideoLibraryOutlinedIcon from '@mui/icons-material/VideoLibraryOutlined';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from 'react-oidc-context';
-import { Link as RouterLink } from 'react-router-dom';
 import useUser from 'src/features/auth/useUser';
 import { brand } from 'src/theme';
 
@@ -118,12 +118,14 @@ export default function UserMenu(props: Props) {
                   <ListItemText>{t('conference.recording.list_title')}</ListItemText>
                </MenuItem>
             )}
-            {!window.location.pathname.startsWith('/hrm/embed/') && <MenuItem onClick={run(props.onChangeConference)}>
-               <ListItemIcon>
-                  <TuneIcon fontSize="small" />
-               </ListItemIcon>
-               <ListItemText>{t('conference.appbar.change_conference_settings')}</ListItemText>
-            </MenuItem>}
+            {!window.location.pathname.startsWith('/hrm/embed/') && (
+               <MenuItem onClick={run(props.onChangeConference)}>
+                  <ListItemIcon>
+                     <TuneIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>{t('conference.appbar.change_conference_settings')}</ListItemText>
+               </MenuItem>
+            )}
             {props.canCloseConference && (
                <MenuItem onClick={run(props.onCloseConference)} sx={{ color: 'error.main' }}>
                   <ListItemIcon sx={{ color: 'inherit' }}>
@@ -132,12 +134,21 @@ export default function UserMenu(props: Props) {
                   <ListItemText>{t('conference.appbar.close_conference')}</ListItemText>
                </MenuItem>
             )}
+            {/* a page of its own, in a new tab: following the link inside the app would leave the meeting */}
             {isServerAdmin && (
-               <MenuItem component={RouterLink} to="/admin" onClick={close} id="admin-overview-link">
+               <MenuItem
+                  component="a"
+                  href="/admin"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={close}
+                  id="admin-overview-link"
+               >
                   <ListItemIcon>
                      <MonitorHeartOutlinedIcon fontSize="small" />
                   </ListItemIcon>
                   <ListItemText>{t('admin.menu')}</ListItemText>
+                  <OpenInNewIcon fontSize="small" sx={{ ml: 2, opacity: 0.6 }} />
                </MenuItem>
             )}
             <Divider />
@@ -145,7 +156,9 @@ export default function UserMenu(props: Props) {
                <ListItemIcon>
                   <LogoutIcon fontSize="small" />
                </ListItemIcon>
-               <ListItemText>{window.location.pathname.startsWith('/hrm/embed/') ? 'Leave meeting' : t('common:sign_out')}</ListItemText>
+               <ListItemText>
+                  {window.location.pathname.startsWith('/hrm/embed/') ? 'Leave meeting' : t('common:sign_out')}
+               </ListItemText>
             </MenuItem>
          </Menu>
       </>
