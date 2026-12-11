@@ -55,6 +55,9 @@ export const selectMetronomeVolume = (state: RootState) =>
    state.settings.obj.conference.metronomeVolume ?? DEFAULT_METRONOME_VOLUME;
 export const selectMetronomeMuted = (state: RootState) => Boolean(state.settings.obj.conference.metronomeMuted);
 
+/** whether this person turned Music mode on (instruments and singing); the tools for musicians go with it */
+export const selectMusicMode = (state: RootState) => Boolean(state.settings.obj.mic.musicMode);
+
 export const selectEnableVideoOverlay = (state: RootState) => state.settings.obj.diagnostics.enableVideoOverlay;
 
 export type DeviceGroup = EquipmentDeviceGroup | LocalDeviceGroup;
