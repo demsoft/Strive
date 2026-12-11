@@ -12,7 +12,7 @@ import useServerClock from 'src/features/watch-together/useServerClock';
 import usePermission from 'src/hooks/usePermission';
 import { METRONOME_CAN_CONTROL } from 'src/permissions';
 import { setMetronomeMuted, setMetronomeVolume } from 'src/features/settings/reducer';
-import { selectMetronomeMuted, selectMetronomeVolume } from 'src/features/settings/selectors';
+import { selectMetronomeMuted, selectMetronomeVolume, selectMusicMode } from 'src/features/settings/selectors';
 import { selectMetronomeSession } from '../selectors';
 import { beatInBar, clampBpm, MAX_BEATS_PER_BAR, MAX_BPM, MIN_BEATS_PER_BAR, MIN_BPM } from '../schedule';
 import useMetronomeClick from '../useMetronomeClick';
@@ -21,18 +21,21 @@ const DEFAULT_BPM = 100;
 const DEFAULT_BEATS = 4;
 
 /**
- * The shared click. Everybody hears it (this component plays it) and can change the volume on their own computer;
- * the people who may control it (the teachers) set the tempo and start and stop it.
+ * The shared click, for people in Music mode: without it there is no button and no sound. With it they hear the click
+ * (this component plays it) and can change the volume on their own computer; the people who may control it (the
+ * teachers) set the tempo and start and stop it.
  */
 export default function MetronomeButton() {
    const { t } = useTranslation();
    const dispatch = useDispatch();
    const canControl = usePermission(METRONOME_CAN_CONTROL);
    const session = useSelector(selectMetronomeSession);
+   const musicMode = useSelector(selectMusicMode);
    const volume = useSelector(selectMetronomeVolume);
    const muted = useSelector(selectMetronomeMuted);
    const getServerNow = useServerClock();
-   const beat = useMetronomeClick(session, getServerNow, volume, muted);
+   // no click outside Music mode: a sound that has no button could not be muted
+   const beat = useMetronomeClick(musicMode ? session : null, getServerNow, volume, muted);
 
    const [anchor, setAnchor] = useState<HTMLElement | null>(null);
    const [bpm, setBpm] = useState(session?.bpm ?? DEFAULT_BPM);
@@ -46,8 +49,9 @@ export default function MetronomeButton() {
       }
    }, [session?.bpm, session?.beatsPerBar]);
 
-   // nothing to see for people that cannot control it, as long as no click runs
-   if (!canControl && !session) return null;
+   // outside Music mode there is no metronome; in it, nothing to see for people that cannot control it as long as no
+   // click runs
+   if (!musicMode || (!canControl && !session)) return null;
 
    const label = session ? t('conference.metronome.running', { bpm: session.bpm }) : t('conference.metronome.title');
    const countingBeat = session && beat !== null ? beatInBar(beat, session.beatsPerBar) : null;

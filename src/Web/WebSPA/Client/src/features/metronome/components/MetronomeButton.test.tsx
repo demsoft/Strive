@@ -6,18 +6,25 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const dispatch = vi.fn();
 let canControl = false;
+let musicMode = true;
+const playClick = vi.hoisted(() => vi.fn((..._: unknown[]) => null));
 let session: { bpm: number; beatsPerBar: number; startedBy: string; firstBeatAt: string } | null = null;
 
 vi.mock('react-redux', () => ({
    useDispatch: () => dispatch,
-   useSelector: (selector: string) => (selector === 'session' ? session : selector === 'volume' ? 0.7 : false),
+   useSelector: (selector: string) =>
+      selector === 'session' ? session : selector === 'volume' ? 0.7 : selector === 'musicMode' ? musicMode : false,
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('src/hooks/usePermission', () => ({ default: () => canControl }));
 vi.mock('src/features/watch-together/useServerClock', () => ({ default: () => () => Date.now() }));
-vi.mock('../useMetronomeClick', () => ({ default: () => null }));
+vi.mock('../useMetronomeClick', () => ({ default: playClick }));
 vi.mock('../selectors', () => ({ selectMetronomeSession: 'session' }));
-vi.mock('src/features/settings/selectors', () => ({ selectMetronomeVolume: 'volume', selectMetronomeMuted: 'muted' }));
+vi.mock('src/features/settings/selectors', () => ({
+   selectMetronomeVolume: 'volume',
+   selectMetronomeMuted: 'muted',
+   selectMusicMode: 'musicMode',
+}));
 vi.mock('src/features/settings/reducer', () => ({
    setMetronomeMuted: (payload: boolean) => ({ type: 'setMetronomeMuted', payload }),
    setMetronomeVolume: (payload: number) => ({ type: 'setMetronomeVolume', payload }),
@@ -33,6 +40,8 @@ let container: HTMLDivElement;
 
 beforeEach(() => {
    dispatch.mockReset();
+   playClick.mockClear();
+   musicMode = true;
    container = document.createElement('div');
    document.body.appendChild(container);
 });
@@ -90,4 +99,27 @@ test('turning the click off on this computer does not stop it for the others', (
 
    expect(dispatch).toHaveBeenCalledWith({ type: 'setMetronomeMuted', payload: true });
    expect(dispatch).not.toHaveBeenCalledWith({ type: 'stopMetronome' });
+});
+
+test('outside Music mode there is no metronome, also for a teacher', () => {
+   musicMode = false;
+
+   render(true, false);
+
+   expect(container.innerHTML).toBe('');
+});
+
+test('outside Music mode a click that somebody else runs is neither shown nor played', () => {
+   musicMode = false;
+
+   render(false, true);
+
+   expect(container.innerHTML).toBe('');
+   expect(playClick).toHaveBeenLastCalledWith(null, expect.any(Function), 0.7, false);
+});
+
+test('in Music mode the running click is played', () => {
+   render(false, true);
+
+   expect(playClick).toHaveBeenLastCalledWith(expect.objectContaining({ bpm: 96 }), expect.any(Function), 0.7, false);
 });
