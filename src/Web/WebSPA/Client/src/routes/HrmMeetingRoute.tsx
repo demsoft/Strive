@@ -55,7 +55,7 @@ export default function HrmMeetingRoute(props: Props) {
       return () => { disposed = true; controller.abort(); cancel?.(); };
    }, [id]);
    if (error) return <Stack spacing={2} sx={{ p: 3 }}><Alert severity="error">{error}</Alert></Stack>;
-   if (!session) return <Stack spacing={2} sx={{ p: 4, alignItems: 'center' }}><CircularProgress /><Typography>Opening GOS Meet with your HRM account…</Typography></Stack>;
+   if (!session) return <Stack spacing={2} sx={{ p: 4, alignItems: 'center' }}><CircularProgress /><Typography>Opening GOS Meet…</Typography></Stack>;
    return <HrmMeetingSession session={session}><ConferenceRoute {...props} /></HrmMeetingSession>;
 }
 

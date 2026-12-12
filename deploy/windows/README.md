@@ -130,6 +130,23 @@ invalid year-2000 request. Neither probe can create a conference or send invitat
 is insufficient. A failed check reports deployment failure; it does not silently replace keys or alter HRM flags.
 `restart` cannot apply changed container environment values: use `up` after any approved configuration repair.
 
+For a healthy server that still reports `enabled:false`, inspect the **conference API** container's
+Compose-delivered HRM environment before changing anything. Supply its existing container name/ID and
+original protected settings file (paths below are examples):
+
+```powershell
+.\Get-HrmRuntimeStatus.ps1 -ContainerId <conference-api-container> `
+  -SettingsFile D:/GOSMeet-Private/hrm-integration.json `
+  -HrmSettingsFile D:/GOSHRM/staging/api/appsettings.json
+```
+
+This read-only command reports missing/mismatched fields as booleans and never prints secrets. It does
+not establish effective application readiness: mounted settings/image differences still need operator
+inspection, followed by the connection test below. Do not run raw `docker inspect` or `compose config`
+into shared support logs because they can print credentials. Preserve original keys/InstanceId; do not
+create a new meeting identity to bypass a configuration failure. Recreate with the protected launcher
+after an approved environment repair; `restart` alone retains the old environment.
+
 To repeat the read-only connection check without restarting anything:
 
 ```powershell
