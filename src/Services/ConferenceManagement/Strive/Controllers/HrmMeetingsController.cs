@@ -2,12 +2,16 @@ using System;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading.Tasks;
+using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Driver;
 using Strive.Core.Domain.Entities;
+using Strive.Core.Interfaces.Gateways;
+using Strive.Core.Services.ConferenceControl.Gateways;
 using Strive.Core.Services.ConferenceManagement.Gateways;
+using Strive.Core.Services.ConferenceManagement.Notifications;
 using Strive.Core.Services.Permissions;
 using Strive.Core.Services.Permissions.Options;
 using Strive.Hrm;
@@ -23,8 +27,10 @@ namespace Strive.Controllers
         private readonly HrmMeetingOptions options;
         private readonly IConferenceRepo conferences;
         private readonly DefaultPermissionOptions permissions;
-        public HrmMeetingsController(HrmMeetingBridge bridge, HrmMeetingOptions options, IConferenceRepo conferences, IOptions<DefaultPermissionOptions> permissions)
-        { this.bridge = bridge; this.options = options; this.conferences = conferences; this.permissions = permissions.Value; }
+        private readonly IMediator mediator;
+        private readonly IOpenConferenceRepository openConferences;
+        public HrmMeetingsController(HrmMeetingBridge bridge, HrmMeetingOptions options, IConferenceRepo conferences, IOptions<DefaultPermissionOptions> permissions, IMediator mediator, IOpenConferenceRepository openConferences)
+        { this.bridge = bridge; this.options = options; this.conferences = conferences; this.permissions = permissions.Value; this.mediator = mediator; this.openConferences = openConferences; }
         private bool Service => bridge.IsService(Request.Headers["X-GOS-HRM-Service"].ToString());
         public sealed class Provision
         {
@@ -43,6 +49,10 @@ namespace Strive.Controllers
             [Required, MaxLength(150)] public string Name { get; set; } = "";
             public DateTimeOffset AuthorizedUntil { get; set; }
             [MaxLength(250)] public string? ParentOrigin { get; set; }
+            /// <summary>HRM confirmed that this participant may open and moderate the meeting.</summary>
+            public bool Host { get; set; }
+            /// <summary>Backup host: ignored once somebody has started the meeting.</summary>
+            public bool OnlyIfNotStarted { get; set; }
         }
         public sealed class Redemption { [Required, MaxLength(64)] public string Ticket { get; set; } = ""; }
         [HttpGet("bootstrap")]
@@ -108,8 +118,28 @@ namespace Strive.Controllers
             if (until <= now || until > now.AddHours(8)) return BadRequest();
             var parent = request.ParentOrigin ?? options.PortalOrigin;
             if (!bridge.AllowsParent(parent)) return BadRequest();
+            if (request.Host && !(request.OnlyIfNotStarted && await openConferences.IsOpen(id)) &&
+                !await AddHost(meeting, HrmMeetingBridge.ParticipantId(request.Organization, request.Employee)))
+                return StatusCode(503, new { message = "The meeting could not be prepared. Try again." });
             var ticket = bridge.Issue(request.Organization, id, request.Employee, request.Name, until, now, parent);
             return Ok(new { ticket, expiresIn = 60, frameUrl = options.MeetingOrigin + "/hrm/embed/" + id, parentOrigin = parent });
+        }
+        // Saved on the meeting, so rooms created before several hosts were supported work as well.
+        private async Task<bool> AddHost(Conference meeting, string participant)
+        {
+            Conference? current = meeting;
+            for (var attempt = 0; attempt < 5 && current != null; attempt++)
+            {
+                if (current.Configuration.Moderators.Contains(participant)) return true;
+                current.Configuration.Moderators = current.Configuration.Moderators.Append(participant).ToList();
+                if (await conferences.Update(current) == OptimisticUpdateResult.Ok)
+                {
+                    await mediator.Publish(new ConferencePatchedNotification(current.ConferenceId));
+                    return true;
+                }
+                current = await conferences.FindById(current.ConferenceId);
+            }
+            return false;
         }
         [HttpPost("{id}/redeem")]
         public IActionResult Redeem(string id, Redemption request)

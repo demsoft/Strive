@@ -1,12 +1,18 @@
 using System;
 using System.Threading.Tasks;
+using System.Linq;
+using System.Threading;
+using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Moq;
 using Strive.Controllers;
 using Strive.Core.Domain.Entities;
+using Strive.Core.Interfaces.Gateways;
+using Strive.Core.Services.ConferenceControl.Gateways;
 using Strive.Core.Services.ConferenceManagement.Gateways;
+using Strive.Core.Services.ConferenceManagement.Notifications;
 using Strive.Core.Services.Permissions;
 using Strive.Core.Services.Permissions.Options;
 using Strive.Hrm;
@@ -18,13 +24,15 @@ namespace Strive.Tests.Controllers
     {
         private Conference? saved;
         private readonly Mock<IConferenceRepo> repo = new();
+        private readonly Mock<IMediator> mediator = new();
+        private readonly Mock<IOpenConferenceRepository> openConferences = new();
         private readonly HrmMeetingsController controller;
         private readonly HrmMeetingOptions settings = new() { Enabled = true, ServiceSecret = new string('a', 64), SessionSecret = new string('b', 64), PortalOrigin = "https://hrm.example.test", MeetingOrigin = "https://meet.example.test" };
         public HrmMeetingsControllerTests()
         {
             repo.Setup(r => r.FindById(It.IsAny<string>())).ReturnsAsync(() => saved);
             repo.Setup(r => r.Create(It.IsAny<Conference>())).Callback<Conference>(c => saved = c).Returns(Task.CompletedTask);
-            controller = new HrmMeetingsController(new HrmMeetingBridge(settings), settings, repo.Object, Options.Create(new DefaultPermissionOptions()));
+            controller = new HrmMeetingsController(new HrmMeetingBridge(settings), settings, repo.Object, Options.Create(new DefaultPermissionOptions()), mediator.Object, openConferences.Object);
             controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
             controller.Request.Headers["X-GOS-HRM-Service"] = settings.ServiceSecret;
         }
@@ -77,6 +85,37 @@ namespace Strive.Tests.Controllers
             request.ParentOrigin="https://evil.test";Assert.IsType<BadRequestResult>(await controller.Ticket(saved.ConferenceId,request));
             Assert.IsType<BadRequestResult>(await controller.BootstrapMeeting(saved.ConferenceId,"https://evil.test"));
         }
+        [Fact] public async Task ConfirmedHostsCanOpenExistingRoomsAndOthersStayParticipants()
+        {
+            await controller.Create(Draft());
+            var results = new System.Collections.Generic.Queue<OptimisticUpdateResult>(new[] { OptimisticUpdateResult.ConcurrencyException, OptimisticUpdateResult.Ok });
+            repo.Setup(r => r.Update(It.IsAny<Conference>())).ReturnsAsync(() => {
+                var result = results.Dequeue();
+                if (result != OptimisticUpdateResult.Ok) saved!.Configuration.Moderators = saved.Configuration.Moderators.Take(1).ToList();
+                return result; });
+            HrmMeetingsController.Join Request(string employee, bool host) => new() { Organization = "org-a", Employee = employee, Name = "Test", AuthorizedUntil = DateTimeOffset.UtcNow.AddMinutes(30), Host = host };
+            Assert.IsType<OkObjectResult>(await controller.Ticket(saved!.ConferenceId, Request("staff-b", false)));
+            Assert.Single(saved.Configuration.Moderators);
+            Assert.IsType<NotFoundResult>(await controller.Ticket(saved.ConferenceId, Request("uninvited", true)));
+            Assert.Single(saved.Configuration.Moderators);
+            Assert.IsType<OkObjectResult>(await controller.Ticket(saved.ConferenceId, Request("staff-b", true)));
+            Assert.IsType<OkObjectResult>(await controller.Ticket(saved.ConferenceId, Request("staff-b", true)));
+            Assert.Equal(new[] { HrmMeetingBridge.ParticipantId("org-a", "staff-a"), HrmMeetingBridge.ParticipantId("org-a", "staff-b") }, saved.Configuration.Moderators);
+            repo.Verify(r => r.Update(It.IsAny<Conference>()), Times.Exactly(2));
+            mediator.Verify(m => m.Publish(It.IsAny<ConferencePatchedNotification>(), It.IsAny<CancellationToken>()), Times.Once);
+            Assert.IsType<OkObjectResult>(await controller.Create(Draftlike(saved)));
+        }
+        [Theory, InlineData(true, 1), InlineData(false, 2)] public async Task BackupHostsAreAddedOnlyWhileNobodyHasStarted(bool started, int hosts)
+        {
+            await controller.Create(Draft());
+            repo.Setup(r => r.Update(It.IsAny<Conference>())).ReturnsAsync(OptimisticUpdateResult.Ok);
+            openConferences.Setup(o => o.IsOpen(saved!.ConferenceId)).ReturnsAsync(started);
+            Assert.IsType<OkObjectResult>(await controller.Ticket(saved!.ConferenceId, new HrmMeetingsController.Join { Organization = "org-a", Employee = "staff-b", Name = "Test",
+                AuthorizedUntil = DateTimeOffset.UtcNow.AddMinutes(30), Host = true, OnlyIfNotStarted = true }));
+            Assert.Equal(hosts, saved.Configuration.Moderators.Count);
+        }
+        private static HrmMeetingsController.Provision Draftlike(Conference meeting) => new() { Organization = "org-a", ExternalId = "external-a", Organizer = "staff-a", Title = meeting.Configuration.Name!,
+            StartsAt = meeting.Configuration.StartTime!.Value, EndsAt = meeting.HrmMeeting!.EndsAt, Participants = new[] { "staff-a", "staff-b" } };
         [Fact] public async Task JoinWindowIsEnforced()
         {
             var draft = Draft(); draft.StartsAt = DateTimeOffset.UtcNow.AddDays(1); draft.EndsAt = draft.StartsAt.AddHours(1); await controller.Create(draft);
