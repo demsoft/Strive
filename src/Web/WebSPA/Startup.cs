@@ -39,7 +39,7 @@ namespace WebSPA
             {
                 if (context.Request.Path.StartsWithSegments("/hrm"))
                 {
-                    var origins = new[] { Configuration["App:HrmPortalOrigin"], Configuration["App:HrmCandidatePortalOrigin"], Configuration["App:FamilyCarePortalOrigin"] };
+                    var origins = new[] { Configuration["App:HrmPortalOrigin"], Configuration["App:HrmCandidatePortalOrigin"], Configuration["App:WellPalmPortalOrigin"] };
                     var trusted = new System.Collections.Generic.List<string>();
                     foreach (var origin in origins)
                         if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&

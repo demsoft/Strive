@@ -116,28 +116,28 @@ namespace Strive.Tests.Controllers
         }
         private static HrmMeetingsController.Provision Draftlike(Conference meeting) => new() { Organization = "org-a", ExternalId = "external-a", Organizer = "staff-a", Title = meeting.Configuration.Name!,
             StartsAt = meeting.Configuration.StartTime!.Value, EndsAt = meeting.HrmMeeting!.EndsAt, Participants = new[] { "staff-a", "staff-b" } };
-        private static MeetingPartner FamilyCare() => new() { Key = "family-care", Name = "Family Care", ServiceSecret = new string('f', 64), PortalOrigin = "https://care.example.test" };
+        private static MeetingPartner WellPalm() => new() { Key = "well-palm", Name = "Well Palm", ServiceSecret = new string('f', 64), PortalOrigin = "https://care.example.test" };
         private void CallAs(string secret) => controller.Request.Headers["X-GOS-HRM-Service"] = secret;
         private static HrmMeetingsController.Join JoinAs(string employee) => new() { Organization = "org-a", Employee = employee, Name = "Test", AuthorizedUntil = DateTimeOffset.UtcNow.AddMinutes(30) };
         [Fact] public async Task PartnersAndHrmCannotReachEachOthersMeetings()
         {
-            var partner = FamilyCare(); settings.Partners = new[] { partner };
+            var partner = WellPalm(); settings.Partners = new[] { partner };
             await controller.Create(Draft()); var hrms = saved!;
             Assert.Null(hrms.HrmMeeting!.Partner);
             CallAs(partner.ServiceSecret);
             Assert.IsType<NotFoundResult>(await controller.Ticket(hrms.ConferenceId, JoinAs("staff-a")));
             saved = null; Assert.IsType<OkObjectResult>(await controller.Create(Draft()));
-            Assert.Equal("family-care", saved!.HrmMeeting!.Partner); Assert.NotEqual(hrms.ConferenceId, saved.ConferenceId);
+            Assert.Equal("well-palm", saved!.HrmMeeting!.Partner); Assert.NotEqual(hrms.ConferenceId, saved.ConferenceId);
             Assert.IsType<OkObjectResult>(await controller.Ticket(saved.ConferenceId, JoinAs("staff-a")));
             CallAs(settings.ServiceSecret);
             Assert.IsType<NotFoundResult>(await controller.Ticket(saved.ConferenceId, JoinAs("staff-a")));
         }
         [Fact] public async Task PartnerMeetingsOpenOnlyInsideTheirOwnPortal()
         {
-            var partner = FamilyCare(); settings.Partners = new[] { partner }; CallAs(partner.ServiceSecret); await controller.Create(Draft());
+            var partner = WellPalm(); settings.Partners = new[] { partner }; CallAs(partner.ServiceSecret); await controller.Create(Draft());
             string Json(IActionResult result) => System.Text.Json.JsonSerializer.Serialize(Assert.IsType<OkObjectResult>(result).Value);
             var bootstrap = Json(await controller.BootstrapMeeting(saved!.ConferenceId));
-            Assert.Contains(partner.PortalOrigin, bootstrap); Assert.Contains("Family Care", bootstrap); Assert.Contains("\"partner\":true", bootstrap);
+            Assert.Contains(partner.PortalOrigin, bootstrap); Assert.Contains("Well Palm", bootstrap); Assert.Contains("\"partner\":true", bootstrap);
             Assert.IsType<BadRequestResult>(await controller.BootstrapMeeting(saved.ConferenceId, settings.PortalOrigin));
             var join = JoinAs("staff-a"); join.ParentOrigin = settings.PortalOrigin;
             Assert.IsType<BadRequestResult>(await controller.Ticket(saved.ConferenceId, join));
@@ -152,7 +152,7 @@ namespace Strive.Tests.Controllers
         [Theory] [InlineData("", "https://care.example.test")] [InlineData("short", "https://care.example.test")] [InlineData("same", "https://care.example.test")] [InlineData("good", "http://care.example.test")] [InlineData("good", "")]
         public async Task HalfConfiguredPartnersAreIgnored(string secret, string origin)
         {
-            var partner = FamilyCare(); partner.PortalOrigin = origin;
+            var partner = WellPalm(); partner.PortalOrigin = origin;
             partner.ServiceSecret = secret == "good" ? partner.ServiceSecret : secret == "same" ? settings.ServiceSecret : secret;
             settings.Partners = new[] { partner }; CallAs(partner.ServiceSecret);
             var result = await controller.Create(Draft());

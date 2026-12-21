@@ -180,17 +180,17 @@ Backup of the accounts and conferences (MongoDB):
 docker exec strive-prod-nosqldata-1 mongodump --archive --gzip > D:\Backups\strive-$(Get-Date -f yyyyMMdd).gz
 ```
 
-### Family Care video consultations
+### Well Palm video consultations
 
-Family Care uses the same connection as HRM with its own key and address, and can only reach meetings it created. HRM
+Well Palm uses the same connection as HRM with its own key and address, and can only reach meetings it created. HRM
 has to be configured first (above); its keys and behaviour do not change. Add to `src\.env.production`:
 
 ```dotenv
-GOS_FAMILY_CARE_SERVICE_SECRET=<at least 48 random characters, different from every HRM key>
-GOS_FAMILY_CARE_PORTAL_ORIGIN=https://<address of Family Care, no path and no final slash>
+GOS_WELL_PALM_SERVICE_SECRET=<at least 48 random characters, different from every HRM key>
+GOS_WELL_PALM_PORTAL_ORIGIN=https://<address of Well Palm, no path and no final slash>
 ```
 
-Then run `.\strive.ps1 up -RequireHrmIntegration` as usual. Set the same two values in Family Care as
+Then run `.\strive.ps1 up -RequireHrmIntegration` as usual. Set the same two values in Well Palm as
 `Calls:ServiceSecret` and `Calls:PageOrigin`. While either value is missing here the connection stays closed.
 Changing the key later makes new rooms for calls that are already booked; removing it closes them.
 
