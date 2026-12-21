@@ -40,7 +40,14 @@ const useStyles = makeStyles()((theme) => ({
       padding: theme.spacing(3, 0),
       [theme.breakpoints.down('md')]: { flexDirection: 'column', gap: theme.spacing(3) },
    },
-   previewColumn: { flex: '1 1 560px', minWidth: 0, width: '100%', maxWidth: 640 },
+   previewColumn: {
+      flex: '1 1 560px',
+      minWidth: 0,
+      width: '100%',
+      maxWidth: 640,
+      // in a column the basis is a height: it left an empty gap that pushed the join button off the screen
+      [theme.breakpoints.down('md')]: { flex: '0 0 auto' },
+   },
    preview: {
       position: 'relative',
       width: '100%',
@@ -98,7 +105,13 @@ const useStyles = makeStyles()((theme) => ({
       backgroundColor: theme.palette.error.main,
       '&:hover': { backgroundColor: theme.palette.error.dark },
    },
-   side: { flex: '1 1 340px', minWidth: 0, width: '100%', maxWidth: 420 },
+   side: {
+      flex: '1 1 340px',
+      minWidth: 0,
+      width: '100%',
+      maxWidth: 420,
+      [theme.breakpoints.down('md')]: { flex: '0 0 auto' },
+   },
    selects: { display: 'flex', flexDirection: 'column', gap: theme.spacing(2), margin: theme.spacing(3, 0) },
    meter: { height: 6, borderRadius: 3, marginTop: theme.spacing(1) },
 }));
