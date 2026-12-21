@@ -38,6 +38,11 @@ services:
       - HrmIntegration__PortalOrigin=${GOS_HRM_PORTAL_ORIGIN:-}
       - HrmIntegration__CandidatePortalOrigin=${GOS_HRM_CANDIDATE_ORIGIN:-}
       - HrmIntegration__MeetingOrigin=${GOS_HRM_MEETING_ORIGIN:-}
+      # Family Care: ignored until both values are set in .env.production.
+      - HrmIntegration__Partners__0__Key=family-care
+      - HrmIntegration__Partners__0__Name=Family Care
+      - HrmIntegration__Partners__0__ServiceSecret=${GOS_FAMILY_CARE_SERVICE_SECRET:-}
+      - HrmIntegration__Partners__0__PortalOrigin=${GOS_FAMILY_CARE_PORTAL_ORIGIN:-}
       - App__ExtraHosts=${EXTRA_APP_HOSTS:-}
       # TURN is not part of the first release (a relay behind Docker Desktop does not see the client addresses). Without
       # the secret the server hands no TURN servers to the browsers.
@@ -55,6 +60,7 @@ services:
       - App__EquipmentSignalrHubUrl=https://api.${SITE_HOST}/equipment-signalr
       - App__HrmPortalOrigin=${GOS_HRM_PORTAL_ORIGIN:-}
       - App__HrmCandidatePortalOrigin=${GOS_HRM_CANDIDATE_ORIGIN:-}
+      - App__FamilyCarePortalOrigin=${GOS_FAMILY_CARE_PORTAL_ORIGIN:-}
 
   sfu:
     restart: unless-stopped

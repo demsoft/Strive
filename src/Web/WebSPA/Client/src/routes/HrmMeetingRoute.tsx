@@ -6,14 +6,14 @@ import axios from 'axios';
 import { useDispatch } from 'react-redux';
 import { Alert, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import settings from 'src/config';
-import { MeetingPortalContext } from 'src/features/hrm-call/MeetingPortalContext';
+import { MeetingPortalContext, PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
 import { receiveHrmCallSession } from 'src/features/hrm-call/handoff';
 import { setParticipantId } from 'src/features/auth/reducer';
 import ConferenceRoute from './ConferenceRoute';
 import { close } from 'src/store/signal/actions';
 
 type Props = RouteComponentProps<{ id: string }>;
-type Session = { accessToken: string; subject: string; name: string; expiresAt: string; parentOrigin: string };
+type Session = { accessToken: string; subject: string; name: string; expiresAt: string; parentOrigin: string; portalName?: string; partner?: boolean };
 
 export default function HrmMeetingRoute(props: Props) {
    const id = props.match.params.id;
@@ -29,22 +29,23 @@ export default function HrmMeetingRoute(props: Props) {
             const requestedParent = new URLSearchParams(window.location.search).get('parentOrigin');
             const query = requestedParent ? '?parentOrigin=' + encodeURIComponent(requestedParent) : '';
             const response = await fetch(settings.conferenceUrl + '/v1/hrm/meetings/' + id + '/bootstrap' + query, { signal: controller.signal });
-            if (!response.ok) throw new Error('This meeting is not available. Open it from HRM.');
+            if (!response.ok) throw new Error('This meeting is not available. Open it again from where you started.');
             const config = await response.json();
             if (disposed) return;
-            if (!config.enabled) throw new Error('GOS Meet is not connected to HRM on this server.');
+            const portalName: string = config.portalName ?? 'HRM';
+            if (!config.enabled) throw new Error(`GOS Meet is not connected to ${portalName} on this server.`);
             const origin = new URL(config.parentOrigin);
-            if (origin.protocol !== 'https:' || origin.origin !== config.parentOrigin) throw new Error('The HRM connection is not configured correctly.');
+            if (origin.protocol !== 'https:' || origin.origin !== config.parentOrigin) throw new Error(`The ${portalName} connection is not configured correctly.`);
             if (window.parent === window) {
                window.location.replace(origin.origin + '/gos-meet/' + encodeURIComponent(id));
                return;
             }
             cancel = receiveHrmCallSession({
                parentOrigin: origin.origin, conferenceId: id, organizationId: config.organizationId, channel: 'meeting',
-               onTimeout: () => { if (!disposed) setError('HRM could not sign you in to this meeting. Close it and join again.'); },
+               onTimeout: () => { if (!disposed) setError(`${portalName} could not sign you in to this meeting. Close it and join again.`); },
                onSession: handoff => {
                   void axios.post<Session>(settings.conferenceUrl + '/v1/hrm/meetings/' + id + '/redeem', { ticket: handoff.token })
-                     .then(result => { if (!disposed) setSession(result.data); })
+                     .then(result => { if (!disposed) setSession({ ...result.data, portalName, partner: config.partner === true }); })
                      .catch(() => { if (!disposed) setError('Your meeting handoff expired. Close it and join again.'); });
                }
             });
@@ -68,7 +69,7 @@ function HrmMeetingSession({ session, children }: { session: Session; children: 
          exp: Math.floor(new Date(session.expiresAt).getTime() / 1000), iat: Math.floor(Date.now() / 1000) },
       expires_at: Math.floor(new Date(session.expiresAt).getTime() / 1000) }), [session]);
    const auth = useMemo<AuthContextProps>(() => {
-      const cannotSignIn = async (): Promise<User> => { throw new Error('Join this meeting from your HRM account.'); };
+      const cannotSignIn = async (): Promise<User> => { throw new Error(`Join this meeting from ${session.portalName ?? 'your HRM account'}.`); };
       return {
          user, isLoading: false, isAuthenticated: true,
          settings: { authority: '', client_id: 'hrm-meeting', redirect_uri: '' },
@@ -97,6 +98,6 @@ function HrmMeetingSession({ session, children }: { session: Session; children: 
       const timer = setTimeout(leave, Math.max(0, new Date(session.expiresAt).getTime() - Date.now()));
       return () => clearTimeout(timer);
    }, [session]);
-   if (ended) return <Stack spacing={2} sx={{ p: 3 }}><Typography>You have left the meeting.</Typography><Button onClick={() => window.parent.postMessage({ type: 'goshrm.meeting.left' }, session.parentOrigin)}>Return to HRM</Button></Stack>;
-   return <MeetingPortalContext.Provider value={session.parentOrigin}><AuthContext.Provider value={auth}>{children}</AuthContext.Provider></MeetingPortalContext.Provider>;
+   if (ended) return <Stack spacing={2} sx={{ p: 3 }}><Typography>You have left the meeting.</Typography><Button onClick={() => window.parent.postMessage({ type: 'goshrm.meeting.left' }, session.parentOrigin)}>Return to {session.portalName ?? 'HRM'}</Button></Stack>;
+   return <MeetingPortalContext.Provider value={session.parentOrigin}><PartnerMeetingContext.Provider value={session.partner === true}><AuthContext.Provider value={auth}>{children}</AuthContext.Provider></PartnerMeetingContext.Provider></MeetingPortalContext.Provider>;
 }

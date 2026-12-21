@@ -96,6 +96,7 @@
     "open_conference": "Start meeting",
     "change_conference_settings": "Change conference settings",
     "you_are_moderator": "You're the host. Share the link below, then start the meeting when everyone is ready.",
+    "you_are_moderator_no_link": "You're the host. Start the meeting when everyone is ready.",
     "conference_scheduled_for": "The conference is scheduled for the",
     "n_participants_waiting_one": "1 participant is waiting.",
     "n_participants_waiting_other": "{{count}} participants are waiting.",

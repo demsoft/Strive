@@ -22,6 +22,13 @@ namespace Strive.Infrastructure.Data.Repos
                 config.MapIdMember(x => x.ConferenceId);
                 config.SetIgnoreExtraElements(true);
             });
+            BsonClassMap.RegisterClassMap<HrmMeetingOwnership>(config =>
+            {
+                config.AutoMap();
+                // HRM meetings are stored exactly as before, so an earlier release can still read them after a rollback.
+                config.MapMember(x => x.Partner).SetIgnoreIfNull(true);
+                config.SetIgnoreExtraElements(true);
+            });
             BsonClassMap.RegisterClassMap<ChatOptions>(config =>
             {
                 config.AutoMap();

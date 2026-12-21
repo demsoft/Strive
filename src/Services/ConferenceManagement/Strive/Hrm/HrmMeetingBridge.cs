@@ -20,6 +20,20 @@ namespace Strive.Hrm
         public string PortalOrigin { get; set; } = "";
         public string MeetingOrigin { get; set; } = "";
         public string CandidatePortalOrigin { get; set; } = "";
+        public MeetingPartner[] Partners { get; set; } = Array.Empty<MeetingPartner>();
+    }
+
+    /// <summary>
+    /// Another application that embeds meetings the way HRM does. It has its own credential and portal, and can only
+    /// reach meetings it created. An entry that is not completely configured is ignored.
+    /// </summary>
+    public sealed class MeetingPartner
+    {
+        public string Key { get; set; } = "";
+        /// <summary>Shown to participants, for example "Open this meeting from {Name} again."</summary>
+        public string Name { get; set; } = "";
+        public string ServiceSecret { get; set; } = "";
+        public string PortalOrigin { get; set; } = "";
     }
 
     // Production handoffs use atomic MongoDB redemption; the in-memory constructor is for isolated tests.
@@ -62,24 +76,36 @@ namespace Strive.Hrm
         public bool Ready => options.Enabled && options.ServiceSecret.Length >= 48 && options.SessionSecret.Length >= 48 &&
             SecureOrigin(options.PortalOrigin) && SecureOrigin(options.MeetingOrigin) &&
             (string.IsNullOrEmpty(options.CandidatePortalOrigin) || SecureOrigin(options.CandidatePortalOrigin));
+        /// <summary>Null for an unknown credential, otherwise who is calling. An empty key means HRM.</summary>
+        public string? Caller(string? provided) => IsService(provided) ? "" : provided == null ? null : Partners.FirstOrDefault(p => Same(provided, p.ServiceSecret))?.Key;
+        public MeetingPartner? Partner(string? key) => string.IsNullOrEmpty(key) ? null : Partners.FirstOrDefault(p => p.Key == key);
+        private IEnumerable<MeetingPartner> Partners => Ready ? options.Partners.Where(p => !string.IsNullOrWhiteSpace(p.Key) && !string.IsNullOrWhiteSpace(p.Name) &&
+            p.ServiceSecret.Length >= 48 && !Same(p.ServiceSecret, options.ServiceSecret) && SecureOrigin(p.PortalOrigin)) : Enumerable.Empty<MeetingPartner>();
+        /// <summary>The portal participants of this meeting come from. Null when its partner is not (or no longer) configured.</summary>
+        public string? Portal(string? partner) => string.IsNullOrEmpty(partner) ? options.PortalOrigin : Partner(partner)?.PortalOrigin;
+        public string PortalName(string? partner) => Partner(partner)?.Name ?? "HRM";
+        public bool AllowsParent(string value, string? partner) => string.IsNullOrEmpty(partner) ? AllowsParent(value) : value == Partner(partner)?.PortalOrigin;
         public bool AllowsParent(string value) => Ready && (value == options.PortalOrigin ||
             (!string.IsNullOrEmpty(options.CandidatePortalOrigin) && value == options.CandidatePortalOrigin));
         private static bool SecureOrigin(string value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
             uri.Scheme == "https" && uri.GetLeftPart(UriPartial.Authority) == value && uri.UserInfo.Length == 0;
-        public bool IsService(string? provided) => Ready && provided != null &&
-            CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(provided)), SHA256.HashData(Encoding.UTF8.GetBytes(options.ServiceSecret)));
-        public string ConferenceId(string organization, string externalId)
+        public bool IsService(string? provided) => Ready && provided != null && Same(provided, options.ServiceSecret);
+        private static bool Same(string a, string b) =>
+            CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(a)), SHA256.HashData(Encoding.UTF8.GetBytes(b)));
+        public string ConferenceId(string organization, string externalId, string? partner = null)
         {
             if (!Ready) throw new InvalidOperationException("GOS Meet integration is not configured.");
-            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(options.ServiceSecret));
+            var secret = string.IsNullOrEmpty(partner) ? options.ServiceSecret
+                : Partner(partner)?.ServiceSecret ?? throw new InvalidOperationException("This partner is not configured.");
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
             return "hrm-" + Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(organization + "\0" + externalId))).ToLowerInvariant()[..32];
         }
         public static string ParticipantId(string organization, string employee) => "hrm-" +
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(organization + "\0" + employee))).ToLowerInvariant();
-        public string Issue(string organization, string room, string employee, string name, DateTimeOffset expires, DateTimeOffset now, string? parentOrigin = null)
+        public string Issue(string organization, string room, string employee, string name, DateTimeOffset expires, DateTimeOffset now, string? parentOrigin = null, string? partner = null)
         {
-            parentOrigin ??= options.PortalOrigin;
-            if (!AllowsParent(parentOrigin) || string.IsNullOrWhiteSpace(organization) || string.IsNullOrWhiteSpace(room) ||
+            parentOrigin ??= Portal(partner) ?? "";
+            if (!AllowsParent(parentOrigin, partner) || string.IsNullOrWhiteSpace(organization) || string.IsNullOrWhiteSpace(room) ||
                 string.IsNullOrWhiteSpace(employee) || employee.Length > 100 || name.Length > 150 ||
                 expires <= now || expires > now.AddHours(8)) throw new ArgumentException("Invalid meeting handoff.");
             foreach (var old in tickets.Where(x => x.Value.RedeemUntil <= now)) tickets.TryRemove(old.Key, out _);

@@ -31,7 +31,8 @@ namespace Strive.Controllers
         private readonly IOpenConferenceRepository openConferences;
         public HrmMeetingsController(HrmMeetingBridge bridge, HrmMeetingOptions options, IConferenceRepo conferences, IOptions<DefaultPermissionOptions> permissions, IMediator mediator, IOpenConferenceRepository openConferences)
         { this.bridge = bridge; this.options = options; this.conferences = conferences; this.permissions = permissions.Value; this.mediator = mediator; this.openConferences = openConferences; }
-        private bool Service => bridge.IsService(Request.Headers["X-GOS-HRM-Service"].ToString());
+        // Null: not a known service. "" is HRM; anything else is the key of a partner.
+        private string? Caller => bridge.Caller(Request.Headers["X-GOS-HRM-Service"].ToString());
         public sealed class Provision
         {
             [Required, MaxLength(128)] public string Organization { get; set; } = "";
@@ -62,23 +63,27 @@ namespace Strive.Controllers
         public async Task<IActionResult> BootstrapMeeting(string id, [FromQuery] string? parentOrigin = null)
         {
             if (!bridge.Ready) return NotFound();
-            parentOrigin ??= options.PortalOrigin;
-            if (!bridge.AllowsParent(parentOrigin)) return BadRequest();
             var meeting = await conferences.FindById(id);
             if (meeting?.HrmMeeting == null) return NotFound();
-            return Ok(new { enabled = true, parentOrigin, organizationId = meeting.HrmMeeting.Organization });
+            var partner = meeting.HrmMeeting.Partner;
+            parentOrigin ??= bridge.Portal(partner);
+            if (parentOrigin == null) return NotFound();
+            if (!bridge.AllowsParent(parentOrigin, partner)) return BadRequest();
+            return Ok(new { enabled = true, parentOrigin, organizationId = meeting.HrmMeeting.Organization, portalName = bridge.PortalName(partner),
+                partner = !string.IsNullOrEmpty(partner) });
         }
         [HttpPost]
         public async Task<IActionResult> Create(Provision request)
         {
-            if (!Service) return Unauthorized(new { message = "Meeting service authentication required." });
+            var caller = Caller;
+            if (caller == null) return Unauthorized(new { message = "Meeting service authentication required." });
             if (request.StartsAt < DateTimeOffset.UtcNow.AddMinutes(-5) || request.EndsAt <= request.StartsAt ||
                 request.EndsAt > request.StartsAt.AddHours(7) || request.StartsAt > DateTimeOffset.UtcNow.AddYears(1) ||
                 request.Participants.Any(p => string.IsNullOrWhiteSpace(p) || p.Length > 100) ||
                 !request.Participants.Contains(request.Organizer)) return BadRequest();
-            var id = bridge.ConferenceId(request.Organization, request.ExternalId);
+            var id = bridge.ConferenceId(request.Organization, request.ExternalId, caller);
             var existing = await conferences.FindById(id);
-            if (existing != null && (existing.HrmMeeting?.Organization != request.Organization || existing.HrmMeeting.ExternalId != request.ExternalId)) return Conflict();
+            if (existing != null && (!OwnedBy(existing, caller) || existing.HrmMeeting?.Organization != request.Organization || existing.HrmMeeting.ExternalId != request.ExternalId)) return Conflict();
             if (existing != null && (existing.Configuration.Name != request.Title || existing.Configuration.StartTime != request.StartsAt ||
                 existing.HrmMeeting!.EndsAt != request.EndsAt || !existing.Configuration.Moderators.Contains(HrmMeetingBridge.ParticipantId(request.Organization, request.Organizer)) ||
                 !existing.HrmMeeting.Participants.OrderBy(p => p).SequenceEqual(request.Participants.Distinct().Select(p => HrmMeetingBridge.ParticipantId(request.Organization, p)).OrderBy(p => p))))
@@ -86,7 +91,7 @@ namespace Strive.Controllers
             if (existing == null)
             {
                 var conference = new Conference(id) {
-                    HrmMeeting = new HrmMeetingOwnership { Organization = request.Organization, ExternalId = request.ExternalId, EndsAt = request.EndsAt,
+                    HrmMeeting = new HrmMeetingOwnership { Partner = caller == "" ? null : caller, Organization = request.Organization, ExternalId = request.ExternalId, EndsAt = request.EndsAt,
                         Participants = request.Participants.Distinct().Select(p => HrmMeetingBridge.ParticipantId(request.Organization, p)).ToArray() },
                     Configuration = new ConferenceConfiguration { Name = request.Title, StartTime = request.StartsAt,
                         Moderators = new[] { HrmMeetingBridge.ParticipantId(request.Organization, request.Organizer) } },
@@ -108,22 +113,24 @@ namespace Strive.Controllers
         [HttpPost("{id}/tickets")]
         public async Task<IActionResult> Ticket(string id, Join request)
         {
-            if (!Service) return Unauthorized(new { message = "Meeting service authentication required." });
+            var caller = Caller;
+            if (caller == null) return Unauthorized(new { message = "Meeting service authentication required." });
             var meeting = await conferences.FindById(id);
             var now = DateTimeOffset.UtcNow;
-            if (meeting?.HrmMeeting?.Organization != request.Organization) return NotFound();
+            if (meeting?.HrmMeeting?.Organization != request.Organization || !OwnedBy(meeting, caller)) return NotFound();
             if (!meeting.HrmMeeting.Participants.Contains(HrmMeetingBridge.ParticipantId(request.Organization, request.Employee))) return NotFound();
             if (now < meeting.Configuration.StartTime?.AddMinutes(-15) || now >= meeting.HrmMeeting.EndsAt.AddMinutes(15)) return Conflict(new { message = "This meeting is outside its join window." });
             var until = request.AuthorizedUntil < meeting.HrmMeeting.EndsAt.AddMinutes(15) ? request.AuthorizedUntil : meeting.HrmMeeting.EndsAt.AddMinutes(15);
             if (until <= now || until > now.AddHours(8)) return BadRequest();
-            var parent = request.ParentOrigin ?? options.PortalOrigin;
-            if (!bridge.AllowsParent(parent)) return BadRequest();
+            var parent = request.ParentOrigin ?? bridge.Portal(caller);
+            if (parent == null || !bridge.AllowsParent(parent, caller)) return BadRequest();
             if (request.Host && !(request.OnlyIfNotStarted && await openConferences.IsOpen(id)) &&
                 !await AddHost(meeting, HrmMeetingBridge.ParticipantId(request.Organization, request.Employee)))
                 return StatusCode(503, new { message = "The meeting could not be prepared. Try again." });
-            var ticket = bridge.Issue(request.Organization, id, request.Employee, request.Name, until, now, parent);
+            var ticket = bridge.Issue(request.Organization, id, request.Employee, request.Name, until, now, parent, caller);
             return Ok(new { ticket, expiresIn = 60, frameUrl = options.MeetingOrigin + "/hrm/embed/" + id, parentOrigin = parent });
         }
+        private static bool OwnedBy(Conference meeting, string caller) => (meeting.HrmMeeting?.Partner ?? "") == caller;
         // Saved on the meeting, so rooms created before several hosts were supported work as well.
         private async Task<bool> AddHost(Conference meeting, string participant)
         {
@@ -149,7 +156,7 @@ namespace Strive.Controllers
                 var result = bridge.Redeem(request.Ticket, id, DateTimeOffset.UtcNow);
                 return Ok(new { accessToken = result.Token, subject = result.Subject, name = result.Name, expiresAt = result.Expires, parentOrigin = result.ParentOrigin });
             }
-            catch (SecurityTokenException) { return Unauthorized(new { message = "Open this meeting from HRM again." }); }
+            catch (SecurityTokenException) { return Unauthorized(new { message = "Open this meeting again from where you started." }); }
         }
     }
 }

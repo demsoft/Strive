@@ -83,7 +83,7 @@ export default function ConferenceNotOpenLayout({ children }: Props) {
    const { classes } = useStyles();
    const dispatch = useDispatch();
    const { t } = useTranslation();
-   const { link, copy } = useInviteLink();
+   const { link, copy, enabled } = useInviteLink();
 
    const playSoundOnOpen = useSelector((state: RootState) => state.settings.obj.conference.playSoundOnOpen);
 
@@ -107,14 +107,16 @@ export default function ConferenceNotOpenLayout({ children }: Props) {
             <div className={classes.card} id="conference-not-open">
                {children}
 
-               <div className={classes.linkRow}>
-                  <Typography variant="body2" color="textSecondary" className={classes.link}>
-                     {link}
-                  </Typography>
-                  <Button size="small" variant="outlined" startIcon={<ContentCopyIcon />} onClick={copy}>
-                     {t('conference.invite.copy_short')}
-                  </Button>
-               </div>
+               {enabled && (
+                  <div className={classes.linkRow}>
+                     <Typography variant="body2" color="textSecondary" className={classes.link}>
+                        {link}
+                     </Typography>
+                     <Button size="small" variant="outlined" startIcon={<ContentCopyIcon />} onClick={copy}>
+                        {t('conference.invite.copy_short')}
+                     </Button>
+                  </div>
+               )}
 
                <label className={classes.soundRow}>
                   <Switch
