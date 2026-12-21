@@ -283,7 +283,7 @@ export default function TabCommon({
                         <Checkbox
                            id="recording-enabled"
                            onChange={(e) => onChange(e.target.checked)}
-                           checked={value ?? true}
+                           checked={value ?? false}
                         />
                      )}
                      control={control}

@@ -33,6 +33,7 @@ namespace Strive.Core.Services.Recording
     /// </summary>
     public class ConferenceRecordingOptions
     {
-        public bool IsEnabled { get; set; } = true;
+        // Off unless whoever sets up the meeting switches it on.
+        public bool IsEnabled { get; set; }
     }
 }

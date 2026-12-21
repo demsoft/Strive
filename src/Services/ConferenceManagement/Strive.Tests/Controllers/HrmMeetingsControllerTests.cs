@@ -15,6 +15,7 @@ using Strive.Core.Services.ConferenceManagement.Gateways;
 using Strive.Core.Services.ConferenceManagement.Notifications;
 using Strive.Core.Services.Permissions;
 using Strive.Core.Services.Permissions.Options;
+using Strive.Core.Services.Recording;
 using Strive.Hrm;
 using Xunit;
 
@@ -69,6 +70,23 @@ namespace Strive.Tests.Controllers
             repo.Verify(r => r.Create(It.IsAny<Conference>()), Times.Once);
             draft.Title = "Changed"; Assert.IsType<ConflictObjectResult>(await controller.Create(draft));
         }
+        [Theory, InlineData(false), InlineData(true)] public async Task RecordingIsAvailableOnlyWhenTheSetupAllowsIt(bool allow)
+        {
+            var draft = Draft(); draft.AllowRecording = allow;
+            Assert.IsType<OkObjectResult>(await controller.Create(draft));
+            Assert.Equal(allow, saved!.Configuration.Recording.IsEnabled);
+        }
+        [Fact] public async Task RepeatedSetupSwitchesRecordingOffOnOlderRooms()
+        {
+            var draft = Draft(); await controller.Create(draft); saved!.Configuration.Recording.IsEnabled = true;
+            repo.Setup(r => r.Update(It.IsAny<Conference>())).ReturnsAsync(OptimisticUpdateResult.Ok);
+            Assert.IsType<OkObjectResult>(await controller.Create(draft));
+            Assert.False(saved.Configuration.Recording.IsEnabled);
+            mediator.Verify(m => m.Publish(It.IsAny<ConferencePatchedNotification>(), It.IsAny<CancellationToken>()), Times.Once);
+            Assert.IsType<OkObjectResult>(await controller.Create(draft));
+            repo.Verify(r => r.Update(It.IsAny<Conference>()), Times.Once);
+        }
+        [Fact] public void NewMeetingsStartWithRecordingOff() => Assert.False(new ConferenceConfiguration().Recording.IsEnabled);
         [Theory] [InlineData("org-b", "staff-a")] [InlineData("org-a", "uninvited")]
         public async Task OtherOrganizationsAndUninvitedEmployeesCannotGetTickets(string org, string employee)
         {

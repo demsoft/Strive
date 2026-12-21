@@ -1,3 +1,4 @@
+using Strive.Core.Services.Recording;
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
@@ -42,6 +43,8 @@ namespace Strive.Controllers
             public DateTimeOffset StartsAt { get; set; }
             public DateTimeOffset EndsAt { get; set; }
             [Required, MinLength(1), MaxLength(50)] public string[] Participants { get; set; } = Array.Empty<string>();
+            // Hosts may record only when the system that set up the meeting allowed it.
+            public bool AllowRecording { get; set; }
         }
         public sealed class Join
         {
@@ -88,16 +91,20 @@ namespace Strive.Controllers
                 existing.HrmMeeting!.EndsAt != request.EndsAt || !existing.Configuration.Moderators.Contains(HrmMeetingBridge.ParticipantId(request.Organization, request.Organizer)) ||
                 !existing.HrmMeeting.Participants.OrderBy(p => p).SequenceEqual(request.Participants.Distinct().Select(p => HrmMeetingBridge.ParticipantId(request.Organization, p)).OrderBy(p => p))))
                 return Conflict(new { message = "The meeting request already exists with different details." });
+            // Rooms set up before recording had to be allowed still carry "allowed": the repeated setup switches it off.
+            if (existing != null && existing.Configuration.Recording.IsEnabled && !request.AllowRecording && !await StopRecordingAllowed(existing))
+                return StatusCode(503, new { message = "The meeting could not be prepared. Try again." });
             if (existing == null)
             {
                 var conference = new Conference(id) {
                     HrmMeeting = new HrmMeetingOwnership { Partner = caller == "" ? null : caller, Organization = request.Organization, ExternalId = request.ExternalId, EndsAt = request.EndsAt,
                         Participants = request.Participants.Distinct().Select(p => HrmMeetingBridge.ParticipantId(request.Organization, p)).ToArray() },
                     Configuration = new ConferenceConfiguration { Name = request.Title, StartTime = request.StartsAt,
-                        Moderators = new[] { HrmMeetingBridge.ParticipantId(request.Organization, request.Organizer) } },
+                        Moderators = new[] { HrmMeetingBridge.ParticipantId(request.Organization, request.Organizer) },
+                        Recording = new ConferenceRecordingOptions { IsEnabled = request.AllowRecording } },
                     Permissions = permissions.Default.ToDictionary(x => x.Key, x => x.Value.ToDictionary(v => v.Key, v => v.Value))
                 };
-                // Recording remains outside this integration's scope, including for the meeting organizer.
+                // Only hosts can record, and only when the meeting was set up with AllowRecording.
                 foreach (var group in conference.Permissions.Values)
                 {
                     group.Remove(DefinedPermissions.Recording.CanManage.Key);
@@ -139,6 +146,22 @@ namespace Strive.Controllers
             {
                 if (current.Configuration.Moderators.Contains(participant)) return true;
                 current.Configuration.Moderators = current.Configuration.Moderators.Append(participant).ToList();
+                if (await conferences.Update(current) == OptimisticUpdateResult.Ok)
+                {
+                    await mediator.Publish(new ConferencePatchedNotification(current.ConferenceId));
+                    return true;
+                }
+                current = await conferences.FindById(current.ConferenceId);
+            }
+            return false;
+        }
+        private async Task<bool> StopRecordingAllowed(Conference meeting)
+        {
+            Conference? current = meeting;
+            for (var attempt = 0; attempt < 5 && current != null; attempt++)
+            {
+                if (!current.Configuration.Recording.IsEnabled) return true;
+                current.Configuration.Recording.IsEnabled = false;
                 if (await conferences.Update(current) == OptimisticUpdateResult.Ok)
                 {
                     await mediator.Publish(new ConferencePatchedNotification(current.ConferenceId));
