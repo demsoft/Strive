@@ -7,7 +7,8 @@ import useInviteLink from 'src/hooks/useInviteLink';
 /** Copies the link of the current conference to invite other people. */
 export default function InviteLinkButton() {
    const { t } = useTranslation();
-   const { copy } = useInviteLink();
+   const { copy, enabled } = useInviteLink();
+   if (!enabled) return null;
 
    return (
       <Tooltip title={t('conference.invite.copy')}>

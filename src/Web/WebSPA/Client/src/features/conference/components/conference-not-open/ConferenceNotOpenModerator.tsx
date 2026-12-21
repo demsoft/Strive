@@ -1,12 +1,13 @@
 import { Button, IconButton, Tooltip, Typography } from '@mui/material';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import SettingsIcon from '@mui/icons-material/Settings';
-import React from 'react';
+import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import * as coreHub from 'src/core-hub';
 import { openDialogToPatchAsync } from 'src/features/create-conference/reducer';
+import { PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
 import usePermission from 'src/hooks/usePermission';
 import { CONFERENCE_CAN_OPEN_AND_CLOSE } from 'src/permissions';
 import { ConferenceRouteParams } from 'src/routes/types';
@@ -25,6 +26,7 @@ export default function ConferenceNotOpenModerator({ conferenceInfo }: Props) {
    const { t } = useTranslation();
    const { id: conferenceId } = useParams<ConferenceRouteParams>();
 
+   const partner = useContext(PartnerMeetingContext);
    const participants = useSelector(selectParticipantList);
 
    const canOpen = usePermission(CONFERENCE_CAN_OPEN_AND_CLOSE);
@@ -39,7 +41,9 @@ export default function ConferenceNotOpenModerator({ conferenceInfo }: Props) {
             name={conferenceInfo.name}
             scheduledDate={conferenceInfo.scheduledDate}
             title={t('conference_not_open.title_ready')}
-            description={t('conference_not_open.you_are_moderator')}
+            description={t(
+               partner ? 'conference_not_open.you_are_moderator_no_link' : 'conference_not_open.you_are_moderator',
+            )}
          />
          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 28 }}>
             <Button

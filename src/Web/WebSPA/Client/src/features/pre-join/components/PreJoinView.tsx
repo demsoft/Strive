@@ -4,11 +4,12 @@ import MicIcon from '@mui/icons-material/Mic';
 import MicOffIcon from '@mui/icons-material/MicOff';
 import VideocamIcon from '@mui/icons-material/Videocam';
 import VideocamOffIcon from '@mui/icons-material/VideocamOff';
-import React, { useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import BrandLogo from 'src/components/BrandLogo';
 import useUser from 'src/features/auth/useUser';
+import { PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
 import { userInteractionMade } from 'src/features/media/reducer';
 import DeviceSelector from 'src/features/settings/components/DeviceSelector';
 import { setCurrentDevice, setJoinWithMic, setJoinWithWebcam } from 'src/features/settings/reducer';
@@ -147,6 +148,13 @@ export default function PreJoinView({ onJoin }: Props) {
    const microphone = useMediaPreview('audio', micDevice, joinWithMic);
    const level = useAudioLevel(microphone.stream);
 
+   const partner = useContext(PartnerMeetingContext);
+   useEffect(() => {
+      if (!partner) return;
+      dispatch(setJoinWithMic(true));
+      dispatch(setJoinWithWebcam(true));
+   }, [partner]);
+
    const videoRef = useRef<HTMLVideoElement>(null);
    useEffect(() => {
       if (videoRef.current) videoRef.current.srcObject = camera.stream;
@@ -167,6 +175,12 @@ export default function PreJoinView({ onJoin }: Props) {
       dispatch(userInteractionMade());
       onJoin();
    };
+
+   const joinButton = (
+      <Button variant="contained" size="large" fullWidth onClick={handleJoin} id="pre-join-join-button">
+         {t('pre_join.join_now')}
+      </Button>
+   );
 
    return (
       <div className={classes.root} id="pre-join">
@@ -247,6 +261,8 @@ export default function PreJoinView({ onJoin }: Props) {
                   </Alert>
                )}
 
+               {partner && <Box sx={{ mt: 2 }}>{joinButton}</Box>}
+
                <div className={classes.selects}>
                   <DeviceSelector
                      devices={webcamDevices}
@@ -264,9 +280,7 @@ export default function PreJoinView({ onJoin }: Props) {
                   />
                </div>
 
-               <Button variant="contained" size="large" fullWidth onClick={handleJoin} id="pre-join-join-button">
-                  {t('pre_join.join_now')}
-               </Button>
+               {!partner && joinButton}
                <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1.5 }}>
                   {t('pre_join.hint')}
                </Typography>

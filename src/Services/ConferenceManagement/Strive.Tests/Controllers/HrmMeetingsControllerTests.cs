@@ -116,6 +116,49 @@ namespace Strive.Tests.Controllers
         }
         private static HrmMeetingsController.Provision Draftlike(Conference meeting) => new() { Organization = "org-a", ExternalId = "external-a", Organizer = "staff-a", Title = meeting.Configuration.Name!,
             StartsAt = meeting.Configuration.StartTime!.Value, EndsAt = meeting.HrmMeeting!.EndsAt, Participants = new[] { "staff-a", "staff-b" } };
+        private static MeetingPartner FamilyCare() => new() { Key = "family-care", Name = "Family Care", ServiceSecret = new string('f', 64), PortalOrigin = "https://care.example.test" };
+        private void CallAs(string secret) => controller.Request.Headers["X-GOS-HRM-Service"] = secret;
+        private static HrmMeetingsController.Join JoinAs(string employee) => new() { Organization = "org-a", Employee = employee, Name = "Test", AuthorizedUntil = DateTimeOffset.UtcNow.AddMinutes(30) };
+        [Fact] public async Task PartnersAndHrmCannotReachEachOthersMeetings()
+        {
+            var partner = FamilyCare(); settings.Partners = new[] { partner };
+            await controller.Create(Draft()); var hrms = saved!;
+            Assert.Null(hrms.HrmMeeting!.Partner);
+            CallAs(partner.ServiceSecret);
+            Assert.IsType<NotFoundResult>(await controller.Ticket(hrms.ConferenceId, JoinAs("staff-a")));
+            saved = null; Assert.IsType<OkObjectResult>(await controller.Create(Draft()));
+            Assert.Equal("family-care", saved!.HrmMeeting!.Partner); Assert.NotEqual(hrms.ConferenceId, saved.ConferenceId);
+            Assert.IsType<OkObjectResult>(await controller.Ticket(saved.ConferenceId, JoinAs("staff-a")));
+            CallAs(settings.ServiceSecret);
+            Assert.IsType<NotFoundResult>(await controller.Ticket(saved.ConferenceId, JoinAs("staff-a")));
+        }
+        [Fact] public async Task PartnerMeetingsOpenOnlyInsideTheirOwnPortal()
+        {
+            var partner = FamilyCare(); settings.Partners = new[] { partner }; CallAs(partner.ServiceSecret); await controller.Create(Draft());
+            string Json(IActionResult result) => System.Text.Json.JsonSerializer.Serialize(Assert.IsType<OkObjectResult>(result).Value);
+            var bootstrap = Json(await controller.BootstrapMeeting(saved!.ConferenceId));
+            Assert.Contains(partner.PortalOrigin, bootstrap); Assert.Contains("Family Care", bootstrap); Assert.Contains("\"partner\":true", bootstrap);
+            Assert.IsType<BadRequestResult>(await controller.BootstrapMeeting(saved.ConferenceId, settings.PortalOrigin));
+            var join = JoinAs("staff-a"); join.ParentOrigin = settings.PortalOrigin;
+            Assert.IsType<BadRequestResult>(await controller.Ticket(saved.ConferenceId, join));
+            Assert.Contains(partner.PortalOrigin, Json(await controller.Ticket(saved.ConferenceId, JoinAs("staff-a"))));
+            CallAs(settings.ServiceSecret); saved = null; await controller.Create(Draft());
+            Assert.IsType<BadRequestResult>(await controller.BootstrapMeeting(saved!.ConferenceId, partner.PortalOrigin));
+            // Removing the partner closes its meetings.
+            CallAs(partner.ServiceSecret); saved = null; await controller.Create(Draft()); settings.Partners = Array.Empty<MeetingPartner>();
+            Assert.IsType<NotFoundResult>(await controller.BootstrapMeeting(saved!.ConferenceId));
+            Assert.IsType<UnauthorizedObjectResult>(await controller.Ticket(saved.ConferenceId, JoinAs("staff-a")));
+        }
+        [Theory] [InlineData("", "https://care.example.test")] [InlineData("short", "https://care.example.test")] [InlineData("same", "https://care.example.test")] [InlineData("good", "http://care.example.test")] [InlineData("good", "")]
+        public async Task HalfConfiguredPartnersAreIgnored(string secret, string origin)
+        {
+            var partner = FamilyCare(); partner.PortalOrigin = origin;
+            partner.ServiceSecret = secret == "good" ? partner.ServiceSecret : secret == "same" ? settings.ServiceSecret : secret;
+            settings.Partners = new[] { partner }; CallAs(partner.ServiceSecret);
+            var result = await controller.Create(Draft());
+            if (secret == "same") { Assert.IsType<OkObjectResult>(result); Assert.Null(saved!.HrmMeeting!.Partner); }
+            else { Assert.IsType<UnauthorizedObjectResult>(result); Assert.Null(saved); }
+        }
         [Fact] public async Task JoinWindowIsEnforced()
         {
             var draft = Draft(); draft.StartsAt = DateTimeOffset.UtcNow.AddDays(1); draft.EndsAt = draft.StartsAt.AddHours(1); await controller.Create(draft);

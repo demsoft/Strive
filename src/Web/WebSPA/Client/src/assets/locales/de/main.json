@@ -96,6 +96,7 @@
     "open_conference": "Meeting starten",
     "change_conference_settings": "Konferenzeinstellungen ändern",
     "you_are_moderator": "Du bist der Gastgeber. Teile den Link unten und starte das Meeting, wenn alle bereit sind.",
+    "you_are_moderator_no_link": "Du bist der Gastgeber. Starte das Meeting, wenn alle bereit sind.",
     "conference_scheduled_for": "Die Konferenz ist geplant für den",
     "n_participants_waiting_one": "1 Teilnehmer wartet.",
     "n_participants_waiting_other": "{{count}} Teilnehmer warten.",
