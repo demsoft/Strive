@@ -84,6 +84,7 @@ namespace Strive.IntegrationTests.Services
                 {
                     Moderators = new[] {"0", Moderator.Sub}.ToList(),
                     Lobby = new Strive.Core.Services.Lobby.LobbyOptions {IsEnabled = true},
+                    Recording = new Strive.Core.Services.Recording.ConferenceRecordingOptions {IsEnabled = true},
                 },
                 Permissions = new System.Collections.Generic.Dictionary<Strive.Core.Domain.Entities.PermissionType,
                     System.Collections.Generic.Dictionary<string, Newtonsoft.Json.Linq.JValue>>(),

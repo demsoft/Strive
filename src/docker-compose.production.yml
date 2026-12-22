@@ -43,6 +43,8 @@ services:
       - HrmIntegration__Partners__0__Name=Well Palm
       - HrmIntegration__Partners__0__ServiceSecret=${GOS_WELL_PALM_SERVICE_SECRET:-}
       - HrmIntegration__Partners__0__PortalOrigin=${GOS_WELL_PALM_PORTAL_ORIGIN:-}
+      # Shown in Well Palm's calls instead of the GOS Meet logo.
+      - HrmIntegration__Partners__0__LogoUrl=${GOS_WELL_PALM_LOGO_URL:-https://res.cloudinary.com/docbsfbeb/image/upload/v1797925157/well-palm/logo-email.png}
       - App__ExtraHosts=${EXTRA_APP_HOSTS:-}
       # TURN is not part of the first release (a relay behind Docker Desktop does not see the client addresses). Without
       # the secret the server hands no TURN servers to the browsers.

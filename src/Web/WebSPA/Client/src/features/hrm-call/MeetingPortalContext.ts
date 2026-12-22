@@ -8,3 +8,10 @@ export const MeetingPortalContext = createContext<string | undefined>(undefined)
  * pass on, and they come to talk, so camera and microphone start on.
  */
 export const PartnerMeetingContext = createContext(false);
+
+/**
+ * The partner's own name and logo, shown where other meetings show the GOS Meet logo. Undefined in HRM meetings and in
+ * partner meetings whose partner has no logo configured.
+ */
+export type PartnerBrand = { name: string; logoUrl: string };
+export const PartnerBrandContext = createContext<PartnerBrand | undefined>(undefined);

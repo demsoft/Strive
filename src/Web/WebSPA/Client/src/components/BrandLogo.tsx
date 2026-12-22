@@ -1,8 +1,9 @@
 import { Box, Typography } from '@mui/material';
-import React from 'react';
+import React, { useContext } from 'react';
 import wordmark from 'src/assets/images/logo-gosmeet.png';
 import ringMark from 'src/assets/images/mark-gosmeet.png';
 import { brandName, isArena, isGbedu } from 'src/brand-id';
+import { PartnerBrandContext } from 'src/features/hrm-call/MeetingPortalContext';
 import { brand } from 'src/theme';
 
 /** The width of the word mark of GOS Meet for each pixel of height (the picture is 720 by 134) */
@@ -19,6 +20,33 @@ type Props = {
  * for the name); Gbedu (sound waves) and Arena (a ball) are a gradient tile with their name next to it.
  */
 export default function BrandLogo({ size = 32, showName = true }: Props) {
+   // A partner's meeting (Well Palm) carries the partner's own logo and name instead of GOS Meet's.
+   const partner = useContext(PartnerBrandContext);
+   if (partner) {
+      return (
+         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+            <Box
+               sx={{
+                  width: size, height: size, flexShrink: 0, borderRadius: `${Math.round(size * 0.28)}px`,
+                  bgcolor: '#F5F3EE', display: 'flex', alignItems: 'center', justifyContent: 'center',
+               }}
+            >
+               <Box
+                  component="img"
+                  src={partner.logoUrl}
+                  alt={partner.name}
+                  sx={{ display: 'block', width: '80%', height: '80%', objectFit: 'contain' }}
+               />
+            </Box>
+            {showName && partner.name && (
+               <Typography variant="h6" component="span" sx={{ fontWeight: 700, whiteSpace: 'nowrap', fontSize: size * 0.6 }}>
+                  {partner.name}
+               </Typography>
+            )}
+         </Box>
+      );
+   }
+
    // the main brand: neither of the creator platforms
    if (!isGbedu) {
       const height = showName ? Math.round(size * 0.9) : size;

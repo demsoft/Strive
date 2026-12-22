@@ -73,7 +73,7 @@ namespace Strive.Controllers
             if (parentOrigin == null) return NotFound();
             if (!bridge.AllowsParent(parentOrigin, partner)) return BadRequest();
             return Ok(new { enabled = true, parentOrigin, organizationId = meeting.HrmMeeting.Organization, portalName = bridge.PortalName(partner),
-                partner = !string.IsNullOrEmpty(partner) });
+                portalLogo = bridge.PortalLogo(partner), partner = !string.IsNullOrEmpty(partner) });
         }
         [HttpPost]
         public async Task<IActionResult> Create(Provision request)

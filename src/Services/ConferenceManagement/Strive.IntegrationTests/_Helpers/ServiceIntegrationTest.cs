@@ -42,6 +42,8 @@ namespace Strive.IntegrationTests._Helpers
                 Configuration = new ConferenceConfiguration
                 {
                     Moderators = new[] {"0"}.Concat(moderators.Select(x => x.Sub)).ToList(),
+                    // New meetings start with recording off; the tests' meetings allow it, as if the host had switched it on.
+                    Recording = new Strive.Core.Services.Recording.ConferenceRecordingOptions {IsEnabled = true},
                 },
                 Permissions = new Dictionary<PermissionType, Dictionary<string, JValue>>(),
             };

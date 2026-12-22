@@ -6,14 +6,14 @@ import axios from 'axios';
 import { useDispatch } from 'react-redux';
 import { Alert, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import settings from 'src/config';
-import { MeetingPortalContext, PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
+import { MeetingPortalContext, PartnerBrandContext, PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
 import { receiveHrmCallSession } from 'src/features/hrm-call/handoff';
 import { setParticipantId } from 'src/features/auth/reducer';
 import ConferenceRoute from './ConferenceRoute';
 import { close } from 'src/store/signal/actions';
 
 type Props = RouteComponentProps<{ id: string }>;
-type Session = { accessToken: string; subject: string; name: string; expiresAt: string; parentOrigin: string; portalName?: string; partner?: boolean };
+type Session = { accessToken: string; subject: string; name: string; expiresAt: string; parentOrigin: string; portalName?: string; portalLogo?: string; partner?: boolean };
 
 export default function HrmMeetingRoute(props: Props) {
    const id = props.match.params.id;
@@ -33,7 +33,7 @@ export default function HrmMeetingRoute(props: Props) {
             const config = await response.json();
             if (disposed) return;
             const portalName: string = config.portalName ?? 'HRM';
-            if (!config.enabled) throw new Error(`GOS Meet is not connected to ${portalName} on this server.`);
+            if (!config.enabled) throw new Error(`Video calls are not connected to ${portalName} on this server.`);
             const origin = new URL(config.parentOrigin);
             if (origin.protocol !== 'https:' || origin.origin !== config.parentOrigin) throw new Error(`The ${portalName} connection is not configured correctly.`);
             if (window.parent === window) {
@@ -45,7 +45,8 @@ export default function HrmMeetingRoute(props: Props) {
                onTimeout: () => { if (!disposed) setError(`${portalName} could not sign you in to this meeting. Close it and join again.`); },
                onSession: handoff => {
                   void axios.post<Session>(settings.conferenceUrl + '/v1/hrm/meetings/' + id + '/redeem', { ticket: handoff.token })
-                     .then(result => { if (!disposed) setSession({ ...result.data, portalName, partner: config.partner === true }); })
+                     .then(result => { if (!disposed) setSession({ ...result.data, portalName, partner: config.partner === true,
+                        portalLogo: typeof config.portalLogo === 'string' && config.portalLogo.startsWith('https://') ? config.portalLogo : undefined }); })
                      .catch(() => { if (!disposed) setError('Your meeting handoff expired. Close it and join again.'); });
                }
             });
@@ -56,7 +57,7 @@ export default function HrmMeetingRoute(props: Props) {
       return () => { disposed = true; controller.abort(); cancel?.(); };
    }, [id]);
    if (error) return <Stack spacing={2} sx={{ p: 3 }}><Alert severity="error">{error}</Alert></Stack>;
-   if (!session) return <Stack spacing={2} sx={{ p: 4, alignItems: 'center' }}><CircularProgress /><Typography>Opening GOS Meet…</Typography></Stack>;
+   if (!session) return <Stack spacing={2} sx={{ p: 4, alignItems: 'center' }}><CircularProgress /><Typography>Opening the call…</Typography></Stack>;
    return <HrmMeetingSession session={session}><ConferenceRoute {...props} /></HrmMeetingSession>;
 }
 
@@ -98,6 +99,7 @@ function HrmMeetingSession({ session, children }: { session: Session; children: 
       const timer = setTimeout(leave, Math.max(0, new Date(session.expiresAt).getTime() - Date.now()));
       return () => clearTimeout(timer);
    }, [session]);
+   const brand = session.partner && session.portalLogo ? { name: session.portalName ?? '', logoUrl: session.portalLogo } : undefined;
    if (ended) return <Stack spacing={2} sx={{ p: 3 }}><Typography>You have left the meeting.</Typography><Button onClick={() => window.parent.postMessage({ type: 'goshrm.meeting.left' }, session.parentOrigin)}>Return to {session.portalName ?? 'HRM'}</Button></Stack>;
-   return <MeetingPortalContext.Provider value={session.parentOrigin}><PartnerMeetingContext.Provider value={session.partner === true}><AuthContext.Provider value={auth}>{children}</AuthContext.Provider></PartnerMeetingContext.Provider></MeetingPortalContext.Provider>;
+   return <MeetingPortalContext.Provider value={session.parentOrigin}><PartnerMeetingContext.Provider value={session.partner === true}><PartnerBrandContext.Provider value={brand}><AuthContext.Provider value={auth}>{children}</AuthContext.Provider></PartnerBrandContext.Provider></PartnerMeetingContext.Provider></MeetingPortalContext.Provider>;
 }

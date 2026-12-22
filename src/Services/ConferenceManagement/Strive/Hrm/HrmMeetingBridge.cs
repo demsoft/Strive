@@ -34,6 +34,11 @@ namespace Strive.Hrm
         public string Name { get; set; } = "";
         public string ServiceSecret { get; set; } = "";
         public string PortalOrigin { get; set; } = "";
+        /// <summary>
+        /// Optional https address of the partner's logo. Its meetings show it, with <see cref="Name"/>, where other
+        /// meetings show the GOS Meet logo.
+        /// </summary>
+        public string LogoUrl { get; set; } = "";
     }
 
     // Production handoffs use atomic MongoDB redemption; the in-memory constructor is for isolated tests.
@@ -84,6 +89,9 @@ namespace Strive.Hrm
         /// <summary>The portal participants of this meeting come from. Null when its partner is not (or no longer) configured.</summary>
         public string? Portal(string? partner) => string.IsNullOrEmpty(partner) ? options.PortalOrigin : Partner(partner)?.PortalOrigin;
         public string PortalName(string? partner) => Partner(partner)?.Name ?? "HRM";
+        /// <summary>The partner's logo, only when it is an https address; otherwise null and the GOS Meet logo stays.</summary>
+        public string? PortalLogo(string? partner) => Partner(partner)?.LogoUrl is { Length: > 0 } url &&
+            Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https" && uri.UserInfo.Length == 0 ? url : null;
         public bool AllowsParent(string value, string? partner) => string.IsNullOrEmpty(partner) ? AllowsParent(value) : value == Partner(partner)?.PortalOrigin;
         public bool AllowsParent(string value) => Ready && (value == options.PortalOrigin ||
             (!string.IsNullOrEmpty(options.CandidatePortalOrigin) && value == options.CandidatePortalOrigin));

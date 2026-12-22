@@ -156,6 +156,12 @@ namespace Strive.Tests.Controllers
             string Json(IActionResult result) => System.Text.Json.JsonSerializer.Serialize(Assert.IsType<OkObjectResult>(result).Value);
             var bootstrap = Json(await controller.BootstrapMeeting(saved!.ConferenceId));
             Assert.Contains(partner.PortalOrigin, bootstrap); Assert.Contains("Well Palm", bootstrap); Assert.Contains("\"partner\":true", bootstrap);
+            Assert.Contains("\"portalLogo\":null", bootstrap);
+            partner.LogoUrl = "https://cdn.test/well-palm.png";
+            Assert.Contains("\"portalLogo\":\"https://cdn.test/well-palm.png\"", Json(await controller.BootstrapMeeting(saved.ConferenceId)));
+            partner.LogoUrl = "http://cdn.test/well-palm.png"; // never a plain http picture inside the meeting
+            Assert.Contains("\"portalLogo\":null", Json(await controller.BootstrapMeeting(saved.ConferenceId)));
+            partner.LogoUrl = "";
             Assert.IsType<BadRequestResult>(await controller.BootstrapMeeting(saved.ConferenceId, settings.PortalOrigin));
             var join = JoinAs("staff-a"); join.ParentOrigin = settings.PortalOrigin;
             Assert.IsType<BadRequestResult>(await controller.Ticket(saved.ConferenceId, join));
