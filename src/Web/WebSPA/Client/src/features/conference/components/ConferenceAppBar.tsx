@@ -27,6 +27,7 @@ import InviteLinkButton from 'src/components/InviteLinkButton';
 import LobbyButton from 'src/features/lobby/components/LobbyButton';
 import ConferenceTools from './ConferenceTools';
 import AppBarLogo from './appbar/AppBarLogo';
+import BrandLogo from 'src/components/BrandLogo';
 import { MeetingPortalContext, PartnerBrandContext } from 'src/features/hrm-call/MeetingPortalContext';
 import BreakoutRoomChip from './appbar/BreakoutRoomChip';
 import UserMenu from './appbar/UserMenu';
@@ -72,7 +73,23 @@ export default function ConferenceAppBar() {
    return (
       <AppBar position="static">
          <Toolbar variant="dense" sx={{ gap: { xs: 0.5, sm: 1.5 }, minHeight: 56, backgroundColor: 'transparent' }}>
-            {!insideHrm && <AppBarLogo />}
+            {insideHrm ? (
+               // Small and quiet: it says what carries the call without competing with the HRM call bar above.
+               <Box
+                  id="powered-by"
+                  sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0, opacity: 0.72 }}
+                  aria-label="Powered by GOS Meet"
+               >
+                  <BrandLogo size={18} showName={false} />
+                  {!isMobile && (
+                     <Typography variant="caption" noWrap sx={{ fontWeight: 600, letterSpacing: 0 }}>
+                        Powered by GOS Meet
+                     </Typography>
+                  )}
+               </Box>
+            ) : (
+               <AppBarLogo />
+            )}
             {conferenceName && !isMobile && !insideHrm && (
                <>
                   <Divider orientation="vertical" flexItem sx={{ my: 1.75 }} />
