@@ -17,7 +17,12 @@ export function canRecordOnDevice(): boolean {
 }
 
 function pickType(): string {
-   const wanted = ['video/mp4;codecs=avc1,mp4a', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+   const wanted = [
+      'video/mp4;codecs=avc1,mp4a',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+   ];
    return wanted.find((type) => MediaRecorder.isTypeSupported(type)) ?? '';
 }
 

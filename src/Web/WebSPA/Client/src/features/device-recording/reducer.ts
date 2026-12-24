@@ -1,5 +1,8 @@
 import { createSlice } from '@reduxjs/toolkit';
-import { DEVICE_RECORDINGS, SynchronizedDeviceRecordings } from 'src/store/signal/synchronization/synchronized-object-ids';
+import {
+   DEVICE_RECORDINGS,
+   SynchronizedDeviceRecordings,
+} from 'src/store/signal/synchronization/synchronized-object-ids';
 import { synchronizeObjectState } from 'src/store/signal/synchronized-object';
 
 export type DeviceRecordingState = {

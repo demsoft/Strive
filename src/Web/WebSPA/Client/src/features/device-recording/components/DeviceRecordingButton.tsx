@@ -1,4 +1,4 @@
-import { IconButton, Tooltip } from '@mui/material';
+import { Button, IconButton, Snackbar, SnackbarContent, Tooltip } from '@mui/material';
 import SaveAltIcon from '@mui/icons-material/SaveAlt';
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -7,6 +7,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import * as coreHub from 'src/core-hub';
 import { MeetingPortalContext } from 'src/features/hrm-call/MeetingPortalContext';
 import useIsMobile from 'src/hooks/useIsMobile';
+import { selectMyParticipantId } from 'src/features/auth/selectors';
+import { selectParticipants } from 'src/features/conference/selectors';
 import { RootState } from 'src/store';
 import { canRecordOnDevice, DeviceRecording, startDeviceRecording } from '../device-recorder';
 
@@ -24,6 +26,27 @@ export default function DeviceRecordingButton() {
    const current = useRef<DeviceRecording>();
    current.current = active;
 
+   // When somebody else begins saving the call, everybody else is asked once whether they want a copy too.
+   const saving = useSelector((state: RootState) => state.deviceRecording.synchronized?.saving);
+   const participants = useSelector(selectParticipants);
+   const me = useSelector(selectMyParticipantId);
+   const asked = useRef(new Set<string>());
+   const [offer, setOffer] = useState<string>();
+   const others = Object.keys(saving ?? {})
+      .filter((id) => id !== me)
+      .join(',');
+   useEffect(() => {
+      const ids = others ? others.split(',') : [];
+      const fresh = ids.find((id) => !asked.current.has(id));
+      ids.forEach((id) => asked.current.add(id));
+      // somebody who stops and starts again later asks again
+      asked.current.forEach((id) => {
+         if (!ids.includes(id)) asked.current.delete(id);
+      });
+      if (fresh && !current.current) setOffer(participants[fresh]?.displayName ?? 'Someone');
+      if (ids.length === 0) setOffer(undefined);
+   }, [others]);
+
    // leaving the call ends the file instead of losing it
    useEffect(
       () => () => {
@@ -39,7 +62,11 @@ export default function DeviceRecordingButton() {
    const start = async () => {
       setBusy(true);
       try {
-         const safe = (name ?? 'Call').replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim().slice(0, 60) || 'Call';
+         const safe =
+            (name ?? 'Call')
+               .replace(/[^\p{L}\p{N} _-]+/gu, ' ')
+               .trim()
+               .slice(0, 60) || 'Call';
          const recording = await startDeviceRecording(`${safe} ${stamp()}`, () => {
             setActive(undefined);
             dispatch(coreHub.stopDeviceRecording());
@@ -65,18 +92,56 @@ export default function DeviceRecordingButton() {
 
    const title = active ? 'Stop and save to this device' : 'Save this call to my device';
    return (
-      <Tooltip title={title}>
-         <span>
-            <IconButton
-               id="device-recording-button"
-               aria-label={title}
-               color={active ? 'warning' : 'inherit'}
-               disabled={busy}
-               onClick={active ? stop : start}
-            >
-               {active ? <StopCircleOutlinedIcon /> : <SaveAltIcon />}
-            </IconButton>
-         </span>
-      </Tooltip>
+      <>
+         <Snackbar
+            open={Boolean(offer) && !active}
+            anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+            onClose={(_event, reason) => {
+               if (reason !== 'clickaway') setOffer(undefined);
+            }}
+            autoHideDuration={30000}
+         >
+            <SnackbarContent
+               id="device-recording-offer"
+               sx={{
+                  maxWidth: 440,
+                  flexWrap: 'wrap',
+                  '& .MuiSnackbarContent-message': { flex: '1 1 220px', minWidth: 0 },
+               }}
+               message={`${offer} is saving this call. Do you want a copy on your device too?`}
+               action={
+                  <>
+                     <Button size="small" color="inherit" onClick={() => setOffer(undefined)}>
+                        No
+                     </Button>
+                     <Button
+                        size="small"
+                        variant="contained"
+                        disabled={busy}
+                        onClick={() => {
+                           setOffer(undefined);
+                           void start();
+                        }}
+                     >
+                        Yes, save it
+                     </Button>
+                  </>
+               }
+            />
+         </Snackbar>
+         <Tooltip title={title}>
+            <span>
+               <IconButton
+                  id="device-recording-button"
+                  aria-label={title}
+                  color={active ? 'warning' : 'inherit'}
+                  disabled={busy}
+                  onClick={active ? stop : start}
+               >
+                  {active ? <StopCircleOutlinedIcon /> : <SaveAltIcon />}
+               </IconButton>
+            </span>
+         </Tooltip>
+      </>
    );
 }
