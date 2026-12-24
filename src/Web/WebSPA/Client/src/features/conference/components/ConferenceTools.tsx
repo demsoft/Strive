@@ -19,6 +19,7 @@ import LessonModeButton from 'src/features/lesson-mode/components/LessonModeButt
 import WatchTogetherButton from 'src/features/watch-together/components/WatchTogetherButton';
 import { openRecordings } from 'src/features/recording/reducer';
 import InviteLinkButton from 'src/components/InviteLinkButton';
+import DeviceRecordingButton from 'src/features/device-recording/components/DeviceRecordingButton';
 import LobbyButton from 'src/features/lobby/components/LobbyButton';
 import UserMenu from './appbar/UserMenu';
 
@@ -49,6 +50,7 @@ export default function ConferenceTools({ showInvite = true }: Props) {
    return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0, sm: 0.5 }, flexShrink: 0 }}>
          <RecordButton />
+         <DeviceRecordingButton />
          <WatchTogetherButton />
          <LessonModeButton />
          <MetronomeButton />

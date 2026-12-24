@@ -14,6 +14,7 @@ import conference from '../features/conference/reducer';
 import createConference from '../features/create-conference/reducer';
 import diagnostics from '../features/diagnostics/reducer';
 import handRaise from '../features/hand-raise/reducer';
+import deviceRecording from '../features/device-recording/reducer';
 import equipment from '../features/equipment/reducer';
 import lobby from '../features/lobby/reducer';
 import media from '../features/media/reducer';
@@ -52,6 +53,7 @@ const rootReducer = combineReducers({
    poll,
    whiteboard,
    handRaise,
+   deviceRecording,
    lobby,
    recording,
    watchTogether,

@@ -76,6 +76,8 @@ export const admitAllParticipants = createHubFn('AdmitAllParticipants');
 
 export const raiseHand = createHubFn('RaiseHand');
 export const lowerHand = createHubFn('LowerHand');
+export const startDeviceRecording = createHubFn('StartDeviceRecording');
+export const stopDeviceRecording = createHubFn('StopDeviceRecording');
 export const lowerParticipantsHand = createHubFn<LowerParticipantsHandDto>('LowerParticipantsHand');
 
 export const sendReaction = createHubFn<SendReactionDto>('SendReaction');

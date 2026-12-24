@@ -21,6 +21,7 @@ import MetronomeButton from 'src/features/metronome/components/MetronomeButton';
 import LessonModeButton from 'src/features/lesson-mode/components/LessonModeButton';
 import WatchTogetherButton from 'src/features/watch-together/components/WatchTogetherButton';
 import RecordingIndicator from 'src/features/recording/components/RecordingIndicator';
+import DeviceRecordingNotice from 'src/features/device-recording/components/DeviceRecordingNotice';
 import RecordingsDialog from 'src/features/recording/components/RecordingsDialog';
 import { openRecordings } from 'src/features/recording/reducer';
 import InviteLinkButton from 'src/components/InviteLinkButton';
@@ -107,6 +108,7 @@ export default function ConferenceAppBar() {
             {/* what is going on in the conference */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, ml: { xs: 0.5, sm: 1 } }}>
                <RecordingIndicator />
+               <DeviceRecordingNotice />
                {breakoutRoomState && (
                   <BreakoutRoomChip className={cx(classes.chip, classes.breakoutRoomChip)} state={breakoutRoomState} />
                )}

@@ -20,6 +20,7 @@ export const POLL_RESULT = 'poll_result';
 export const POLL_ANSWERS = 'poll_answers';
 export const WHITEBOARDS = 'whiteboards';
 export const HAND_RAISES = 'handRaises';
+export const DEVICE_RECORDINGS = 'deviceRecordings';
 export const LOBBY = 'lobby';
 export const RECORDING = 'recording';
 export const WATCH_TOGETHER = 'watchTogether';
@@ -77,6 +78,11 @@ export type SynchronizedLessonMode = {
 
 export type SynchronizedLobby = {
    participants: { [participantId: string]: { displayName: string; since: string } };
+};
+
+export type SynchronizedDeviceRecordings = {
+   /** participant id -> iso timestamp of when they began saving the call on their own device */
+   saving: { [participantId: string]: string };
 };
 
 export type SynchronizedHandRaises = {

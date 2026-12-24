@@ -24,6 +24,7 @@ using Strive.Core.Services.ConferenceControl.Gateways;
 using Strive.Core.Services.ConferenceControl.Notifications;
 using Strive.Core.Services.ConferenceControl.Requests;
 using Strive.Core.Services.Equipment.Requests;
+using Strive.Core.Services.DeviceRecording.Requests;
 using Strive.Core.Services.HandRaise.Requests;
 using Strive.Core.Services.Latency;
 using Strive.Core.Services.Latency.Requests;
@@ -354,6 +355,17 @@ namespace Strive.Hubs.Core
         {
             return GetInvoker().Create(new RaiseHandRequest(GetContextParticipant()))
                 .RequirePermissions(DefinedPermissions.HandRaise.CanRaise).ConferenceMustBeOpen().Send();
+        }
+
+        // Saving the call on one's own device: private to that person, announced to everybody in the call.
+        public Task<SuccessOrError<Unit>> StartDeviceRecording()
+        {
+            return GetInvoker().Create(new StartDeviceRecordingRequest(GetContextParticipant())).ConferenceMustBeOpen().Send();
+        }
+
+        public Task<SuccessOrError<Unit>> StopDeviceRecording()
+        {
+            return GetInvoker().Create(new StopDeviceRecordingRequest(GetContextParticipant())).Send();
         }
 
         public Task<SuccessOrError<Unit>> LowerHand()
