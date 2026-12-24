@@ -146,6 +146,32 @@ namespace Strive.Controllers
             var ticket = bridge.Issue(request.Organization, id, request.Employee, request.Name, until, now, parent, caller);
             return Ok(new { ticket, expiresIn = 60, frameUrl = options.MeetingOrigin + "/hrm/embed/" + id, parentOrigin = parent });
         }
+        public sealed class Addition
+        {
+            [Required, MaxLength(128)] public string Organization { get; set; } = "";
+            [Required, MinLength(1), MaxLength(49)] public string[] Participants { get; set; } = Array.Empty<string>();
+        }
+        /// <summary>People brought into a call that is already under way. Nobody is removed, and planned meetings keep their list.</summary>
+        [HttpPost("{id}/participants")]
+        public async Task<IActionResult> AddParticipants(string id, Addition request)
+        {
+            var caller = Caller;
+            if (caller == null) return Unauthorized(new { message = "Meeting service authentication required." });
+            if (request.Participants.Any(p => string.IsNullOrWhiteSpace(p) || p.Length > 100)) return BadRequest();
+            var wanted = request.Participants.Distinct().Select(p => HrmMeetingBridge.ParticipantId(request.Organization, p)).ToArray();
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                var meeting = await conferences.FindById(id);
+                if (meeting?.HrmMeeting?.Organization != request.Organization || !OwnedBy(meeting, caller)) return NotFound();
+                if (!meeting.HrmMeeting.Instant || DateTimeOffset.UtcNow >= meeting.HrmMeeting.EndsAt) return Conflict(new { message = "People can be added only to a call that is under way." });
+                var everyone = meeting.HrmMeeting.Participants.Union(wanted).ToArray();
+                if (everyone.Length > 50) return BadRequest(new { message = "A call can hold up to 50 people." });
+                if (everyone.Length == meeting.HrmMeeting.Participants.Count()) return Ok(new { participants = everyone.Length });
+                meeting.HrmMeeting.Participants = everyone;
+                if (await conferences.Update(meeting) == OptimisticUpdateResult.Ok) return Ok(new { participants = everyone.Length });
+            }
+            return StatusCode(503, new { message = "The call could not be updated. Try again." });
+        }
         private static bool OwnedBy(Conference meeting, string caller) => (meeting.HrmMeeting?.Partner ?? "") == caller;
         // Saved on the meeting, so rooms created before several hosts were supported work as well.
         private async Task<bool> AddHost(Conference meeting, string participant)
