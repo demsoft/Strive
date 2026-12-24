@@ -52,7 +52,18 @@ namespace WebSPA
             });
 
             app.UseStaticFiles();
-            app.UseSpaStaticFiles();
+            // Files under /assets carry a hash of their content in their name: a browser keeps them for good, so a
+            // second call downloads nothing. Everything else (index.html, config.js) is checked on every visit.
+            app.UseSpaStaticFiles(new StaticFileOptions
+            {
+                OnPrepareResponse = file =>
+                {
+                    if (file.Context.Request.Path.StartsWithSegments("/assets"))
+                        file.Context.Response.Headers["Cache-Control"] = "public, max-age=31536000, immutable";
+                    else if (!file.Context.Response.Headers.ContainsKey("Cache-Control"))
+                        file.Context.Response.Headers["Cache-Control"] = "no-cache";
+                }
+            });
 
             app.UseRouting();
 

@@ -1,9 +1,11 @@
 import { TFunction } from 'i18next';
 import { MultipleChoiceAnswer, MultipleChoiceInstruction } from '../../types';
-import SelectionPollResults from '../single-choice/SelectionPollResults';
 import { PollTypePresenter } from '../types';
 import MultipleChoiceAnswerForm from './MultipleChoiceAnswerForm';
 import MultipleChoiceInstructionForm from './MultipleChoiceInstructionForm';
+import lazyView from 'src/utils/lazy-view';
+
+const SelectionPollResults = lazyView(() => import('../single-choice/SelectionPollResults'));
 
 const getPollDescription = (instruction: MultipleChoiceInstruction, t: TFunction<string>) =>
    instruction.maxSelections

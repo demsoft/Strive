@@ -3,7 +3,9 @@ import { NumericAnswer, NumericInstruction } from '../../types';
 import { PollTypePresenter } from '../types';
 import NumericAnswerForm from './NumericAnswerForm';
 import NumericInstructionForm from './NumericInstructionForm';
-import NumericPollResults from './NumericPollResults';
+import lazyView from 'src/utils/lazy-view';
+
+const NumericPollResults = lazyView(() => import('./NumericPollResults'));
 
 const getPollDescription = (instruction: NumericInstruction, t: TFunction<string>) => {
    const modifiers = new Array<string>();

@@ -3,7 +3,9 @@ import { TagCloudAnswer, TagCloudInstruction } from '../../types';
 import { PollTypePresenter } from '../types';
 import TagCloudAnswerForm from './TagCloudAnswerForm';
 import TagCloudInstructionForm from './TagCloudForm';
-import TagCloudResults from './TagCloudResults';
+import lazyView from 'src/utils/lazy-view';
+
+const TagCloudResults = lazyView(() => import('./TagCloudResults'));
 
 const getPollDescription = (instruction: TagCloudInstruction, t: TFunction<string>) =>
    instruction.maxTags

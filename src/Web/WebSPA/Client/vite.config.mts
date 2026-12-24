@@ -12,8 +12,30 @@ const announceForAspNetHost = (): Plugin => ({
    },
 });
 
+// warm.html names every file a call opened from another application needs. That application loads it in a hidden
+// frame ahead of a call, so the files are already on the device when somebody rings.
+const callWarmPage = (): Plugin => ({
+   name: 'call-warm-page',
+   generateBundle(_, bundle) {
+      const chunks = Object.values(bundle).filter((x): x is Extract<typeof x, { type: 'chunk' }> => x.type === 'chunk');
+      const wanted = new Set<string>();
+      const add = (file: string) => {
+         if (wanted.has(file)) return;
+         wanted.add(file);
+         chunks.find((c) => c.fileName === file)?.imports.forEach(add);
+      };
+      chunks.filter((c) => c.isEntry || /HrmMeetingRoute/.test(c.name)).forEach((c) => add(c.fileName));
+      const links = [...wanted].map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`).join('');
+      this.emitFile({
+         type: 'asset',
+         fileName: 'warm.html',
+         source: `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Call</title>${links}</head><body></body></html>`,
+      });
+   },
+});
+
 export default defineConfig({
-   plugins: [react(), announceForAspNetHost()],
+   plugins: [react(), announceForAspNetHost(), callWarmPage()],
    resolve: {
       alias: [
          { find: 'src', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
