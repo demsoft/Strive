@@ -1,6 +1,7 @@
 import { Box, IconButton, Tooltip } from '@mui/material';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import React from 'react';
+import React, { useContext } from 'react';
+import { InstantCallContext } from 'src/features/hrm-call/MeetingPortalContext';
 import { useTranslation } from 'react-i18next';
 import { useDispatch } from 'react-redux';
 import { useParams } from 'react-router';
@@ -31,6 +32,8 @@ export default function ConferenceTools({ showInvite = true }: Props) {
    const dispatch = useDispatch();
    const { t } = useTranslation();
    const isMobile = useIsMobile();
+   // People are added to a GOS HRM call from GOS HRM (Add people), not with a link.
+   const hrmCall = useContext(InstantCallContext);
    const { id: conferenceId } = useParams<ConferenceRouteParams>();
    const canCloseConference = usePermission(CONFERENCE_CAN_OPEN_AND_CLOSE);
    const canManageRecordings = usePermission(RECORDING_CAN_MANAGE);
@@ -51,7 +54,7 @@ export default function ConferenceTools({ showInvite = true }: Props) {
          <MetronomeButton />
          <LatencyButton />
          <LobbyButton />
-         {showInvite && <InviteLinkButton />}
+         {showInvite && !hrmCall && <InviteLinkButton />}
          {!isMobile && (
             <Tooltip title={t('common:settings')}>
                <IconButton aria-label={t('common:settings')} color="inherit" onClick={() => dispatch(openSettings())}>

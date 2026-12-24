@@ -2,7 +2,8 @@ import { Dialog, DialogContent, DialogTitle, Fab, Grid, Tooltip } from '@mui/mat
 import { makeStyles } from 'tss-react/mui';
 import BugReportIcon from '@mui/icons-material/BugReport';
 import { motion } from 'framer-motion';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { InstantCallContext } from 'src/features/hrm-call/MeetingPortalContext';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import AnimatedCamIcon from 'src/assets/animated-icons/AnimatedCamIcon';
@@ -101,6 +102,8 @@ export default function MediaControls({ className, show, leftActionsRef }: Props
    const { classes, cx } = useStyles();
    const { t } = useTranslation();
    const isMobile = useIsMobile();
+   // A call placed from GOS HRM is ended and managed from GOS HRM's own call bar: one Leave, no diagnostics button.
+   const hrmCall = useContext(InstantCallContext);
    const fabSize = isMobile ? 'medium' : 'large';
 
    const gain = useSelector((state: RootState) => state.settings.obj.mic.audioGain);
@@ -237,8 +240,9 @@ export default function MediaControls({ className, show, leftActionsRef }: Props
             )}
             {canRaiseHand && <HandRaiseFab className={classes.fab} size={fabSize} variants={item} />}
             {canSendReaction && <ReactionPicker className={classes.fab} size={fabSize} variants={item} />}
-            <LeaveConferenceButton className={classes.fab} size={fabSize} />
+            {!hrmCall && <LeaveConferenceButton className={classes.fab} size={fabSize} />}
          </div>
+         {!hrmCall && (
          <div className={classes.rightActions}>
             <Tooltip title={t('conference.troubleshooting.title')} arrow>
                <Fab
@@ -255,6 +259,7 @@ export default function MediaControls({ className, show, leftActionsRef }: Props
                </Fab>
             </Tooltip>
          </div>
+         )}
          <Dialog
             id="troubleshooting-dialog"
             open={debugDialogOpen}

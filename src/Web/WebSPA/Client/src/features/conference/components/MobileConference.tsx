@@ -3,7 +3,8 @@ import { makeStyles } from 'tss-react/mui';
 import ChatIcon from '@mui/icons-material/Chat';
 import PeopleIcon from '@mui/icons-material/People';
 import VideocamIcon from '@mui/icons-material/Videocam';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useContext, useMemo, useRef, useState } from 'react';
+import { InstantCallContext } from 'src/features/hrm-call/MeetingPortalContext';
 import { useTranslation } from 'react-i18next';
 import { useSelector } from 'react-redux';
 import AnnouncementOverlay from 'src/features/chat/components/AnnouncementOverlay';
@@ -103,7 +104,8 @@ export default function MobileConference() {
    const { classes, cx } = useStyles();
    const { t } = useTranslation();
 
-   const showChat = useSelector(selectShowChat);
+   // A GOS HRM call has its conversation in GOS HRM: a second chat here would split the messages.
+   const showChat = useSelector(selectShowChat) && !useContext(InstantCallContext);
    const hasNewMessages = useSelector(selectHasNewMessages);
 
    // on Gbedu the stage is always on top, so there is no meeting tab: the chat is what lies below it
