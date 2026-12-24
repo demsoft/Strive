@@ -59,9 +59,9 @@ const arena: typeof strive = {
 };
 
 /**
- * A meeting opened inside GOS HRM (or a partner application): the page is one part of that application's own call
+ * A meeting opened inside GOS HRM: the page is one part of GOS HRM's own call
  * screen, so it carries no colours of its own. The base matches the HRM call bar; controls are neutral white on dark,
- * which sits beside any company's accent colour.
+ * which sits beside any company's accent colour. Partner meetings are not changed.
  */
 const embeddedCall: typeof strive = {
    violet: '#F3F4FA',
@@ -80,9 +80,15 @@ const embeddedCall: typeof strive = {
    pulseFade: 'rgba(255, 255, 255, 0)',
 };
 
-/** True on the address an application embeds for its own calls (/hrm/...). */
+/**
+ * True for a call opened inside GOS HRM (/hrm/...). A partner application names itself with ?parentOrigin=, and keeps
+ * the usual look with its own logo.
+ */
 export const isEmbeddedCall =
-   !isGbedu && typeof window !== 'undefined' && /^\/hrm\//.test(window.location.pathname);
+   !isGbedu &&
+   typeof window !== 'undefined' &&
+   /^\/hrm\//.test(window.location.pathname) &&
+   !new URLSearchParams(window.location.search).has('parentOrigin');
 
 export const brand = isArena ? arena : isGbedu ? gbedu : isEmbeddedCall ? embeddedCall : strive;
 
