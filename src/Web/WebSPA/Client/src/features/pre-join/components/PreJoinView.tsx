@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import BrandLogo from 'src/components/BrandLogo';
 import useUser from 'src/features/auth/useUser';
-import { PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
+import { MeetingPortalContext, PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
 import { userInteractionMade } from 'src/features/media/reducer';
 import DeviceSelector from 'src/features/settings/components/DeviceSelector';
 import { setCurrentDevice, setJoinWithMic, setJoinWithWebcam } from 'src/features/settings/reducer';
@@ -148,12 +148,14 @@ export default function PreJoinView({ onJoin }: Props) {
    const microphone = useMediaPreview('audio', micDevice, joinWithMic);
    const level = useAudioLevel(microphone.stream);
 
+   // Settings are not kept between HRM meetings, so each one starts ready to talk; the preview shows it before joining.
    const partner = useContext(PartnerMeetingContext);
+   const portal = useContext(MeetingPortalContext);
    useEffect(() => {
-      if (!partner) return;
+      if (!partner && !portal) return;
       dispatch(setJoinWithMic(true));
       dispatch(setJoinWithWebcam(true));
-   }, [partner]);
+   }, [partner, portal]);
 
    const videoRef = useRef<HTMLVideoElement>(null);
    useEffect(() => {

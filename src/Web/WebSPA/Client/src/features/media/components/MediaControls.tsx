@@ -144,14 +144,21 @@ export default function MediaControls({ className, show, leftActionsRef }: Props
    const webRtcStatus = useWebRtcStatus();
    const joinWithMic = useSelector((state: RootState) => Boolean(state.settings.obj.conference.joinWithMic));
    const joinWithWebcam = useSelector((state: RootState) => Boolean(state.settings.obj.conference.joinWithWebcam));
-   const autoEnabled = useRef(false);
+   const autoEnabled = useRef({ webcam: false, mic: false });
 
+   // Once per device, as soon as it can be used: permissions and the device list may arrive after the connection.
    useEffect(() => {
-      if (autoEnabled.current || webRtcStatus !== 'connected') return;
-      autoEnabled.current = true;
+      if (webRtcStatus !== 'connected') return;
 
-      const enable = async (wanted: boolean, allowed: boolean, available: boolean, enableDevice: () => unknown) => {
-         if (!wanted || !allowed || !available) return;
+      const enable = async (
+         device: 'webcam' | 'mic',
+         wanted: boolean,
+         allowed: boolean,
+         available: boolean,
+         enableDevice: () => unknown,
+      ) => {
+         if (autoEnabled.current[device] || !wanted || !allowed || !available) return;
+         autoEnabled.current[device] = true;
          try {
             await enableDevice();
          } catch (error) {
@@ -159,9 +166,9 @@ export default function MediaControls({ className, show, leftActionsRef }: Props
          }
       };
 
-      enable(joinWithWebcam, Boolean(canShareWebcam), webcamAvailable, webcamController.enable);
-      enable(joinWithMic, Boolean(canShareAudio), micAvailable, micController.enable);
-   }, [webRtcStatus]);
+      enable('webcam', joinWithWebcam, Boolean(canShareWebcam), webcamAvailable, webcamController.enable);
+      enable('mic', joinWithMic, Boolean(canShareAudio), micAvailable, micController.enable);
+   }, [webRtcStatus, joinWithWebcam, joinWithMic, canShareWebcam, canShareAudio, webcamAvailable, micAvailable]);
 
    const [debugDialogOpen, setDebugDialogOpen] = useState(false);
 

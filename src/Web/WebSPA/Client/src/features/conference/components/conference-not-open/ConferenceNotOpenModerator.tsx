@@ -1,13 +1,13 @@
 import { Button, IconButton, Tooltip, Typography } from '@mui/material';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import SettingsIcon from '@mui/icons-material/Settings';
-import React, { useContext } from 'react';
+import React, { useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import * as coreHub from 'src/core-hub';
 import { openDialogToPatchAsync } from 'src/features/create-conference/reducer';
-import { PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
+import { MeetingPortalContext, PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
 import usePermission from 'src/hooks/usePermission';
 import { CONFERENCE_CAN_OPEN_AND_CLOSE } from 'src/permissions';
 import { ConferenceRouteParams } from 'src/routes/types';
@@ -31,6 +31,12 @@ export default function ConferenceNotOpenModerator({ conferenceInfo }: Props) {
 
    const canOpen = usePermission(CONFERENCE_CAN_OPEN_AND_CLOSE);
    const handleOpenConference = () => dispatch(coreHub.openConference());
+   // Opened from HRM, the host has already passed the device check: the meeting starts when they come in, so nobody
+   // waits for a second button. Partner meetings keep their own start.
+   const fromHrm = Boolean(useContext(MeetingPortalContext)) && !partner;
+   useEffect(() => {
+      if (fromHrm && canOpen) dispatch(coreHub.openConference());
+   }, [fromHrm, canOpen]);
    const handlePatchConference = () => {
       if (conferenceId) dispatch(openDialogToPatchAsync(conferenceId));
    };

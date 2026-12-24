@@ -15,3 +15,6 @@ export const PartnerMeetingContext = createContext(false);
  */
 export type PartnerBrand = { name: string; logoUrl: string };
 export const PartnerBrandContext = createContext<PartnerBrand | undefined>(undefined);
+
+/** True for a call placed now from HRM: the person already chose to call or answer, so they go straight in. */
+export const InstantCallContext = createContext(false);

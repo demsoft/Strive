@@ -9,6 +9,10 @@ namespace Strive.Core.Domain.Entities
         public string Organization { get; set; } = "";
         public string ExternalId { get; set; } = "";
         public DateTimeOffset EndsAt { get; set; }
+        /// <summary>A call placed now: the room opens with the first person and nobody stops at the device check.</summary>
+        public bool Instant { get; set; }
         public string[] Participants { get; set; } = Array.Empty<string>();
+        /// <summary>People from outside the organization, such as a candidate. Only they wait to be let in by a host.</summary>
+        public string[] Guests { get; set; } = Array.Empty<string>();
     }
 }

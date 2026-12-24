@@ -1,5 +1,5 @@
 import { AuthContext } from 'react-oidc-context';
-import { MeetingPortalContext } from 'src/features/hrm-call/MeetingPortalContext';
+import { InstantCallContext, MeetingPortalContext } from 'src/features/hrm-call/MeetingPortalContext';
 import useUser from 'src/features/auth/useUser';
 import { Link } from '@mui/material';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -53,8 +53,9 @@ function ConferenceRoute({
 
    const oidcUser = useUser();
    // the conference connection is only created after the pre-join step, so nobody sees a participant who is still
-   // checking their devices
-   const [preJoinDone, setPreJoinDone] = useState(false);
+   // checking their devices. A call placed from HRM skips that step.
+   const instantCall = useContext(InstantCallContext);
+   const [preJoinDone, setPreJoinDone] = useState(instantCall);
 
    const dispatch = useDispatch();
 

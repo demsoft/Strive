@@ -36,6 +36,8 @@ namespace Strive.Core.Services.Lobby.UseCases
 
             if (!conference.Configuration.Lobby.IsEnabled) return false;
             if (conference.Configuration.Moderators.Contains(participant.Id)) return false;
+            // In a partner meeting with outside guests (an interview), invited staff are already verified: only guests wait.
+            if (conference.HrmMeeting?.Guests.Length > 0 && !conference.HrmMeeting.Guests.Contains(participant.Id)) return false;
 
             // the lobby only controls access to a running conference, until then everybody sees that it is not open
             if (!await _openConferenceRepository.IsOpen(participant.ConferenceId)) return false;

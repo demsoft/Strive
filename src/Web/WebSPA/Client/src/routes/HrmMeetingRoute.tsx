@@ -6,14 +6,16 @@ import axios from 'axios';
 import { useDispatch } from 'react-redux';
 import { Alert, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import settings from 'src/config';
-import { MeetingPortalContext, PartnerBrandContext, PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
+import { InstantCallContext, MeetingPortalContext, PartnerBrandContext, PartnerMeetingContext } from 'src/features/hrm-call/MeetingPortalContext';
 import { receiveHrmCallSession } from 'src/features/hrm-call/handoff';
 import { setParticipantId } from 'src/features/auth/reducer';
+import { userInteractionMade } from 'src/features/media/reducer';
+import { setJoinWithMic, setJoinWithWebcam } from 'src/features/settings/reducer';
 import ConferenceRoute from './ConferenceRoute';
 import { close } from 'src/store/signal/actions';
 
 type Props = RouteComponentProps<{ id: string }>;
-type Session = { accessToken: string; subject: string; name: string; expiresAt: string; parentOrigin: string; portalName?: string; portalLogo?: string; partner?: boolean };
+type Session = { accessToken: string; subject: string; name: string; expiresAt: string; parentOrigin: string; portalName?: string; portalLogo?: string; partner?: boolean; instant?: boolean };
 
 export default function HrmMeetingRoute(props: Props) {
    const id = props.match.params.id;
@@ -86,6 +88,12 @@ function HrmMeetingSession({ session, children }: { session: Session; children: 
    }, [user]);
    useLayoutEffect(() => {
       dispatch(setParticipantId(session.subject));
+      // Pressing Call or Answer in HRM was the decision to talk: no device check, camera and microphone on.
+      if (session.instant) {
+         dispatch(userInteractionMade());
+         dispatch(setJoinWithMic(true));
+         dispatch(setJoinWithWebcam(true));
+      }
       const apiOrigin = new URL(settings.conferenceUrl).origin;
       const interceptor = axios.interceptors.request.use(request => {
          const target = new URL(request.url ?? '', request.baseURL ?? window.location.origin);
@@ -101,5 +109,5 @@ function HrmMeetingSession({ session, children }: { session: Session; children: 
    }, [session]);
    const brand = session.partner && session.portalLogo ? { name: session.portalName ?? '', logoUrl: session.portalLogo } : undefined;
    if (ended) return <Stack spacing={2} sx={{ p: 3 }}><Typography>You have left the meeting.</Typography><Button onClick={() => window.parent.postMessage({ type: 'goshrm.meeting.left' }, session.parentOrigin)}>Return to {session.portalName ?? 'HRM'}</Button></Stack>;
-   return <MeetingPortalContext.Provider value={session.parentOrigin}><PartnerMeetingContext.Provider value={session.partner === true}><PartnerBrandContext.Provider value={brand}><AuthContext.Provider value={auth}>{children}</AuthContext.Provider></PartnerBrandContext.Provider></PartnerMeetingContext.Provider></MeetingPortalContext.Provider>;
+   return <MeetingPortalContext.Provider value={session.parentOrigin}><PartnerMeetingContext.Provider value={session.partner === true}><PartnerBrandContext.Provider value={brand}><InstantCallContext.Provider value={session.instant === true}><AuthContext.Provider value={auth}>{children}</AuthContext.Provider></InstantCallContext.Provider></PartnerBrandContext.Provider></PartnerMeetingContext.Provider></MeetingPortalContext.Provider>;
 }

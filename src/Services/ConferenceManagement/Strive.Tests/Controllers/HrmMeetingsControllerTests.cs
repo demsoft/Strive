@@ -103,6 +103,41 @@ namespace Strive.Tests.Controllers
             request.ParentOrigin="https://evil.test";Assert.IsType<BadRequestResult>(await controller.Ticket(saved.ConferenceId,request));
             Assert.IsType<BadRequestResult>(await controller.BootstrapMeeting(saved.ConferenceId,"https://evil.test"));
         }
+        [Fact] public async Task OnlyOutsideGuestsWaitToBeLetIn()
+        {
+            var draft = Draft(); draft.Guests = new[] { "staff-b" };
+            await controller.Create(draft);
+            Assert.True(saved!.Configuration.Lobby.IsEnabled);
+            Assert.Equal(new[] { HrmMeetingBridge.ParticipantId("org-a", "staff-b") }, saved.HrmMeeting!.Guests);
+            saved = null;
+            await controller.Create(Draft());
+            Assert.False(saved!.Configuration.Lobby.IsEnabled);
+            saved = null;
+            draft.Guests = new[] { "stranger" };
+            Assert.IsType<BadRequestResult>(await controller.Create(draft));
+            draft.Guests = new[] { "staff-a" };
+            Assert.IsType<BadRequestResult>(await controller.Create(draft));
+        }
+        [Fact] public async Task CallsOpenForTheFirstPersonAndPlannedMeetingsStillWaitForTheirHost()
+        {
+            HrmMeetingsController.Join As(string employee) => new() { Organization = "org-a", Employee = employee, Name = "Test", AuthorizedUntil = DateTimeOffset.UtcNow.AddMinutes(30) };
+            await controller.Create(Draft());
+            Assert.IsType<OkObjectResult>(await controller.Ticket(saved!.ConferenceId, As("staff-b")));
+            mediator.Verify(m => m.Send(It.IsAny<Strive.Core.Services.ConferenceControl.Requests.OpenConferenceRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+            saved = null;
+            var call = Draft(); call.Instant = true;
+            await controller.Create(call);
+            Assert.True(saved!.HrmMeeting!.Instant);
+            // The answerer may arrive before the caller.
+            var ticket = Assert.IsType<OkObjectResult>(await controller.Ticket(saved.ConferenceId, As("staff-b")));
+            mediator.Verify(m => m.Send(It.Is<Strive.Core.Services.ConferenceControl.Requests.OpenConferenceRequest>(r => r.ConferenceId == saved.ConferenceId), It.IsAny<CancellationToken>()), Times.Once);
+            openConferences.Setup(o => o.IsOpen(saved.ConferenceId)).ReturnsAsync(true);
+            Assert.IsType<OkObjectResult>(await controller.Ticket(saved.ConferenceId, As("staff-a")));
+            mediator.Verify(m => m.Send(It.IsAny<Strive.Core.Services.ConferenceControl.Requests.OpenConferenceRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+            var value = System.Text.Json.JsonSerializer.Serialize(ticket.Value);
+            var redeemed = Assert.IsType<OkObjectResult>(await controller.Redeem(saved.ConferenceId, new HrmMeetingsController.Redemption { Ticket = System.Text.Json.JsonDocument.Parse(value).RootElement.GetProperty("ticket").GetString()! }));
+            Assert.Contains("\"instant\":true", System.Text.Json.JsonSerializer.Serialize(redeemed.Value));
+        }
         [Fact] public async Task ConfirmedHostsCanOpenExistingRoomsAndOthersStayParticipants()
         {
             await controller.Create(Draft());

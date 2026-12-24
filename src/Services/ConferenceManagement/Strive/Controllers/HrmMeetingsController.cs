@@ -11,6 +11,7 @@ using MongoDB.Driver;
 using Strive.Core.Domain.Entities;
 using Strive.Core.Interfaces.Gateways;
 using Strive.Core.Services.ConferenceControl.Gateways;
+using Strive.Core.Services.ConferenceControl.Requests;
 using Strive.Core.Services.ConferenceManagement.Gateways;
 using Strive.Core.Services.ConferenceManagement.Notifications;
 using Strive.Core.Services.Permissions;
@@ -45,6 +46,10 @@ namespace Strive.Controllers
             [Required, MinLength(1), MaxLength(50)] public string[] Participants { get; set; } = Array.Empty<string>();
             // Hosts may record only when the system that set up the meeting allowed it.
             public bool AllowRecording { get; set; }
+            /// <summary>A call placed now rather than a meeting planned for later.</summary>
+            public bool Instant { get; set; }
+            /// <summary>Participants from outside the organization: a host lets each of them in. Everybody else goes straight in.</summary>
+            [MaxLength(50)] public string[] Guests { get; set; } = Array.Empty<string>();
         }
         public sealed class Join
         {
@@ -83,7 +88,7 @@ namespace Strive.Controllers
             if (request.StartsAt < DateTimeOffset.UtcNow.AddMinutes(-5) || request.EndsAt <= request.StartsAt ||
                 request.EndsAt > request.StartsAt.AddHours(7) || request.StartsAt > DateTimeOffset.UtcNow.AddYears(1) ||
                 request.Participants.Any(p => string.IsNullOrWhiteSpace(p) || p.Length > 100) ||
-                !request.Participants.Contains(request.Organizer)) return BadRequest();
+                !request.Participants.Contains(request.Organizer) || request.Guests.Any(g => g == request.Organizer || !request.Participants.Contains(g))) return BadRequest();
             var id = bridge.ConferenceId(request.Organization, request.ExternalId, caller);
             var existing = await conferences.FindById(id);
             if (existing != null && (!OwnedBy(existing, caller) || existing.HrmMeeting?.Organization != request.Organization || existing.HrmMeeting.ExternalId != request.ExternalId)) return Conflict();
@@ -97,11 +102,13 @@ namespace Strive.Controllers
             if (existing == null)
             {
                 var conference = new Conference(id) {
-                    HrmMeeting = new HrmMeetingOwnership { Partner = caller == "" ? null : caller, Organization = request.Organization, ExternalId = request.ExternalId, EndsAt = request.EndsAt,
+                    HrmMeeting = new HrmMeetingOwnership { Partner = caller == "" ? null : caller, Organization = request.Organization, ExternalId = request.ExternalId, EndsAt = request.EndsAt, Instant = request.Instant,
+                        Guests = request.Guests.Distinct().Select(p => HrmMeetingBridge.ParticipantId(request.Organization, p)).ToArray(),
                         Participants = request.Participants.Distinct().Select(p => HrmMeetingBridge.ParticipantId(request.Organization, p)).ToArray() },
                     Configuration = new ConferenceConfiguration { Name = request.Title, StartTime = request.StartsAt,
                         Moderators = new[] { HrmMeetingBridge.ParticipantId(request.Organization, request.Organizer) },
-                        Recording = new ConferenceRecordingOptions { IsEnabled = request.AllowRecording } },
+                        Recording = new ConferenceRecordingOptions { IsEnabled = request.AllowRecording },
+                        Lobby = new Strive.Core.Services.Lobby.LobbyOptions { IsEnabled = request.Guests.Length > 0 } },
                     Permissions = permissions.Default.ToDictionary(x => x.Key, x => x.Value.ToDictionary(v => v.Key, v => v.Value))
                 };
                 // Only hosts can record, and only when the meeting was set up with AllowRecording.
@@ -134,6 +141,8 @@ namespace Strive.Controllers
             if (request.Host && !(request.OnlyIfNotStarted && await openConferences.IsOpen(id)) &&
                 !await AddHost(meeting, HrmMeetingBridge.ParticipantId(request.Organization, request.Employee)))
                 return StatusCode(503, new { message = "The meeting could not be prepared. Try again." });
+            // A call has no host who starts it: it is open for whoever arrives first, caller or answerer.
+            if (meeting.HrmMeeting.Instant && !await openConferences.IsOpen(id)) await mediator.Send(new OpenConferenceRequest(id));
             var ticket = bridge.Issue(request.Organization, id, request.Employee, request.Name, until, now, parent, caller);
             return Ok(new { ticket, expiresIn = 60, frameUrl = options.MeetingOrigin + "/hrm/embed/" + id, parentOrigin = parent });
         }
@@ -172,12 +181,13 @@ namespace Strive.Controllers
             return false;
         }
         [HttpPost("{id}/redeem")]
-        public IActionResult Redeem(string id, Redemption request)
+        public async Task<IActionResult> Redeem(string id, Redemption request)
         {
             if (!bridge.Ready) return NotFound();
             try {
                 var result = bridge.Redeem(request.Ticket, id, DateTimeOffset.UtcNow);
-                return Ok(new { accessToken = result.Token, subject = result.Subject, name = result.Name, expiresAt = result.Expires, parentOrigin = result.ParentOrigin });
+                var instant = (await conferences.FindById(id))?.HrmMeeting?.Instant == true;
+                return Ok(new { accessToken = result.Token, subject = result.Subject, name = result.Name, expiresAt = result.Expires, parentOrigin = result.ParentOrigin, instant });
             }
             catch (SecurityTokenException) { return Unauthorized(new { message = "Open this meeting again from where you started." }); }
         }
