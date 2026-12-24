@@ -58,7 +58,33 @@ const arena: typeof strive = {
    pulseFade: 'rgba(250, 204, 21, 0)',
 };
 
-export const brand = isArena ? arena : isGbedu ? gbedu : strive;
+/**
+ * A meeting opened inside GOS HRM (or a partner application): the page is one part of that application's own call
+ * screen, so it carries no colours of its own. The base matches the HRM call bar; controls are neutral white on dark,
+ * which sits beside any company's accent colour.
+ */
+const embeddedCall: typeof strive = {
+   violet: '#F3F4FA',
+   violetLight: '#FFFFFF',
+   cyan: '#C9CEDD',
+   background: '#0C0E16',
+   surface: '#11131C',
+   surfaceRaised: '#171A26',
+   border: 'rgba(255, 255, 255, 0.08)',
+   gradient: 'linear-gradient(135deg, #F3F4FA 0%, #F3F4FA 100%)',
+   gradientSoft: 'linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.06) 100%)',
+   glowA: 'rgba(0, 0, 0, 0)',
+   glowB: 'rgba(0, 0, 0, 0)',
+   accentShadow: 'rgba(0, 0, 0, 0.45)',
+   pulse: 'rgba(255, 255, 255, 0.55)',
+   pulseFade: 'rgba(255, 255, 255, 0)',
+};
+
+/** True on the address an application embeds for its own calls (/hrm/...). */
+export const isEmbeddedCall =
+   !isGbedu && typeof window !== 'undefined' && /^\/hrm\//.test(window.location.pathname);
+
+export const brand = isArena ? arena : isGbedu ? gbedu : isEmbeddedCall ? embeddedCall : strive;
 
 const fontFamily =
    '"Inter", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif';
@@ -66,8 +92,8 @@ const fontFamily =
 const baseTheme = createTheme({
    palette: {
       mode: 'dark',
-      primary: { main: brand.violet, light: brand.violetLight, contrastText: '#ffffff' },
-      secondary: { main: brand.cyan, contrastText: isArena ? '#2a2204' : isGbedu ? '#2a0610' : '#06202a' },
+      primary: { main: brand.violet, light: brand.violetLight, contrastText: isEmbeddedCall ? '#0C0E16' : '#ffffff' },
+      secondary: { main: brand.cyan, contrastText: isEmbeddedCall ? '#0C0E16' : isArena ? '#2a2204' : isGbedu ? '#2a0610' : '#06202a' },
       error: { main: '#F87171' },
       success: { main: '#34D399' },
       warning: { main: '#FBBF24' },

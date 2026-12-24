@@ -2,7 +2,7 @@ import { AppBar, Box, Chip, Divider, IconButton, Toolbar, Tooltip, Typography } 
 import { makeStyles } from 'tss-react/mui';
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import React from 'react';
+import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router';
@@ -27,6 +27,7 @@ import InviteLinkButton from 'src/components/InviteLinkButton';
 import LobbyButton from 'src/features/lobby/components/LobbyButton';
 import ConferenceTools from './ConferenceTools';
 import AppBarLogo from './appbar/AppBarLogo';
+import { MeetingPortalContext, PartnerBrandContext } from 'src/features/hrm-call/MeetingPortalContext';
 import BreakoutRoomChip from './appbar/BreakoutRoomChip';
 import UserMenu from './appbar/UserMenu';
 import WebRtcStatusChip from './appbar/WebRtcStatusChip';
@@ -48,6 +49,10 @@ export default function ConferenceAppBar() {
    const { t } = useTranslation();
 
    const isMobile = useIsMobile();
+   // Inside GOS HRM the call bar above this page already names the call: a second logo and title would read as another product.
+   const portal = useContext(MeetingPortalContext);
+   const partner = useContext(PartnerBrandContext);
+   const insideHrm = Boolean(portal) && !partner;
    const conferenceName = useSelector((state: RootState) => state.conference.conferenceState?.name);
    const { id: conferenceId } = useParams<ConferenceRouteParams>();
 
@@ -67,8 +72,8 @@ export default function ConferenceAppBar() {
    return (
       <AppBar position="static">
          <Toolbar variant="dense" sx={{ gap: { xs: 0.5, sm: 1.5 }, minHeight: 56, backgroundColor: 'transparent' }}>
-            <AppBarLogo />
-            {conferenceName && !isMobile && (
+            {!insideHrm && <AppBarLogo />}
+            {conferenceName && !isMobile && !insideHrm && (
                <>
                   <Divider orientation="vertical" flexItem sx={{ my: 1.75 }} />
                   <Typography
