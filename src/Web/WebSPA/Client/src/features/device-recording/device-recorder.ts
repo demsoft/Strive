@@ -3,9 +3,19 @@
  * The picture is the video tiles on screen drawn side by side; the sound is everybody's voice plus this person's own.
  * The file is handed to the browser as a download when it stops.
  */
-const WIDTH = 1280;
-const HEIGHT = 720;
-const FRAMES_PER_SECOND = 15;
+import { getOwnVoice } from './own-voice';
+
+/**
+ * Where the file goes when the browser cannot keep it: inside another application's phone app the pieces are handed
+ * over as they are made, and the app writes them to the phone's storage. Nothing is held in memory.
+ */
+export type RecordingSink = {
+   start: (fileName: string, type: string) => void;
+   piece: (data: ArrayBuffer) => void;
+   end: () => void;
+};
+
+export type RecordingOptions = { sink?: RecordingSink; small?: boolean };
 
 export function canRecordOnDevice(): boolean {
    return (
@@ -28,7 +38,15 @@ function pickType(): string {
 
 export type DeviceRecording = { stop: () => Promise<void>; startedAt: number };
 
-export async function startDeviceRecording(fileName: string, onEnded: () => void): Promise<DeviceRecording> {
+export async function startDeviceRecording(
+   fileName: string,
+   onEnded: () => void,
+   { sink, small }: RecordingOptions = {},
+): Promise<DeviceRecording> {
+   // a phone draws a smaller, upright picture so the call itself stays smooth
+   const WIDTH = small ? 540 : 1280;
+   const HEIGHT = small ? 960 : 720;
+   const FRAMES_PER_SECOND = small ? 12 : 15;
    const canvas = document.createElement('canvas');
    canvas.width = WIDTH;
    canvas.height = HEIGHT;
@@ -46,14 +64,6 @@ export async function startDeviceRecording(fileName: string, onEnded: () => void
    hum.start();
 
    const heard = new Map<string, MediaStreamAudioSourceNode>();
-   let ownVoice: MediaStream | undefined;
-   try {
-      ownVoice = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audio.createMediaStreamSource(ownVoice).connect(mix);
-   } catch {
-      // without a microphone the others are still saved
-   }
-
    const draw = () => {
       paint.fillStyle = '#0C0E16';
       paint.fillRect(0, 0, WIDTH, HEIGHT);
@@ -76,6 +86,18 @@ export async function startDeviceRecording(fileName: string, onEnded: () => void
             // a tile that is being replaced is skipped for this frame
          }
       });
+
+      // this person's own voice, whenever their microphone is on
+      const own = getOwnVoice();
+      if (own && !heard.has(own.id)) {
+         const source = audio.createMediaStreamSource(new MediaStream([own]));
+         source.connect(mix);
+         heard.set(own.id, source);
+         own.addEventListener('ended', () => {
+            source.disconnect();
+            heard.delete(own.id);
+         });
+      }
 
       // voices that joined since the last frame; the ones that left end by themselves
       document.querySelectorAll<HTMLMediaElement>('audio, video').forEach((element) => {
@@ -101,11 +123,21 @@ export async function startDeviceRecording(fileName: string, onEnded: () => void
    const type = pickType();
    const recorder = new MediaRecorder(
       new MediaStream([...picture.getVideoTracks(), ...mix.stream.getAudioTracks()]),
-      type ? { mimeType: type, videoBitsPerSecond: 1_200_000, audioBitsPerSecond: 96_000 } : undefined,
+      type
+         ? { mimeType: type, videoBitsPerSecond: small ? 700_000 : 1_200_000, audioBitsPerSecond: 96_000 }
+         : undefined,
    );
    const parts: Blob[] = [];
+   // pieces are handed over strictly in the order they were made
+   let handed: Promise<void> = Promise.resolve();
    recorder.ondataavailable = (event) => {
-      if (event.data.size > 0) parts.push(event.data);
+      if (event.data.size === 0) return;
+      if (!sink) parts.push(event.data);
+      else
+         handed = handed
+            .then(() => event.data.arrayBuffer())
+            .then((data) => sink.piece(data))
+            .catch(() => undefined);
    };
 
    let finished: Promise<void> | undefined;
@@ -114,9 +146,9 @@ export async function startDeviceRecording(fileName: string, onEnded: () => void
          const save = () => {
             window.clearInterval(timer);
             picture.getTracks().forEach((track) => track.stop());
-            ownVoice?.getTracks().forEach((track) => track.stop());
             void audio.close();
-            if (parts.length > 0) {
+            if (sink) void handed.then(() => sink.end());
+            else if (parts.length > 0) {
                const blob = new Blob(parts, { type: recorder.mimeType || 'video/webm' });
                const link = document.createElement('a');
                link.href = URL.createObjectURL(blob);
@@ -136,6 +168,7 @@ export async function startDeviceRecording(fileName: string, onEnded: () => void
          }
       }));
    recorder.onerror = () => void finish();
+   sink?.start(fileName, recorder.mimeType || type || 'video/webm');
    recorder.start(1000);
 
    return { stop: finish, startedAt: Date.now() };

@@ -1,3 +1,4 @@
+import { setOwnVoice } from 'src/features/device-recording/own-voice';
 import { ProducerOptions } from 'mediasoup-client/lib/types';
 import { useEffect, useRef } from 'react';
 import useMedia, { UseMediaState } from './useMedia';
@@ -58,11 +59,13 @@ export default function useMicrophone(gain?: number, loopback = false, musicMode
       audioContext.resume().catch(() => undefined);
 
       const track = audioDestination.stream.getAudioTracks()[0];
+      setOwnVoice(track);
       // Stopping the track of the audio graph must also release the real microphone and the audio context: else the
       // microphone stays on (the indicator of the phone stays lit) and the browser runs out of audio contexts.
       const stopTrack = track.stop.bind(track);
       track.stop = () => {
          stopTrack();
+         setOwnVoice(null);
          stream.getTracks().forEach((source) => source.stop());
          audioContext.close().catch(() => undefined);
       };

@@ -10,7 +10,7 @@ import useIsMobile from 'src/hooks/useIsMobile';
 import { selectMyParticipantId } from 'src/features/auth/selectors';
 import { selectParticipants } from 'src/features/conference/selectors';
 import { RootState } from 'src/store';
-import { canRecordOnDevice, DeviceRecording, startDeviceRecording } from '../device-recorder';
+import { canRecordOnDevice, DeviceRecording, RecordingSink, startDeviceRecording } from '../device-recorder';
 
 /**
  * Saves the call on this person's own device, for a copy of their own or when the company's storage is full. The
@@ -55,8 +55,36 @@ export default function DeviceRecordingButton() {
       [],
    );
 
-   // A phone has nowhere for a browser download to go inside another app: offered on computers for now.
-   if (!portal || isMobile || !canRecordOnDevice()) return null;
+   // Inside the owning application's phone app a browser download has nowhere to go: the app says it will keep the
+   // file itself, and the pieces are handed to it. A phone browser without such an app is not offered the button.
+   const [appKeepsFile, setAppKeepsFile] = useState(false);
+   useEffect(() => {
+      if (!portal || window.parent === window) return;
+      const heard = (event: MessageEvent) => {
+         if (
+            event.source === window.parent &&
+            event.origin === portal &&
+            event.data?.type === 'goshrm.meeting.recording.host'
+         )
+            setAppKeepsFile(true);
+      };
+      window.addEventListener('message', heard);
+      window.parent.postMessage({ type: 'goshrm.meeting.recording.query' }, portal);
+      return () => window.removeEventListener('message', heard);
+   }, [portal]);
+
+   if (!portal || (isMobile && !appKeepsFile) || !canRecordOnDevice()) return null;
+
+   const appSink = (): RecordingSink => {
+      const id = crypto.randomUUID();
+      const hand = (phase: string, more: object = {}, transfer: Transferable[] = []) =>
+         window.parent.postMessage({ type: 'goshrm.meeting.recording', phase, id, ...more }, portal, transfer);
+      return {
+         start: (fileName, type) => hand('start', { name: fileName, mime: type }),
+         piece: (data) => hand('piece', { data }, [data]),
+         end: () => hand('end'),
+      };
+   };
 
    const stamp = () => new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', '.');
    const start = async () => {
@@ -67,10 +95,14 @@ export default function DeviceRecordingButton() {
                .replace(/[^\p{L}\p{N} _-]+/gu, ' ')
                .trim()
                .slice(0, 60) || 'Call';
-         const recording = await startDeviceRecording(`${safe} ${stamp()}`, () => {
-            setActive(undefined);
-            dispatch(coreHub.stopDeviceRecording());
-         });
+         const recording = await startDeviceRecording(
+            `${safe} ${stamp()}`,
+            () => {
+               setActive(undefined);
+               dispatch(coreHub.stopDeviceRecording());
+            },
+            appKeepsFile ? { sink: appSink(), small: isMobile } : {},
+         );
          setActive(recording);
          dispatch(coreHub.startDeviceRecording());
          toast('Saving this call to your device. Everyone on the call can see that you are saving it.');
@@ -84,7 +116,7 @@ export default function DeviceRecordingButton() {
       setBusy(true);
       try {
          await active?.stop();
-         toast.success('Saved. Look in your Downloads folder.');
+         if (!appKeepsFile) toast.success('Saved. Look in your Downloads folder.');
       } finally {
          setBusy(false);
       }
