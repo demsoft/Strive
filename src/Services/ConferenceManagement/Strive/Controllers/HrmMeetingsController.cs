@@ -186,8 +186,11 @@ namespace Strive.Controllers
             if (!bridge.Ready) return NotFound();
             try {
                 var result = bridge.Redeem(request.Ticket, id, DateTimeOffset.UtcNow);
-                var instant = (await conferences.FindById(id))?.HrmMeeting?.Instant == true;
-                return Ok(new { accessToken = result.Token, subject = result.Subject, name = result.Name, expiresAt = result.Expires, parentOrigin = result.ParentOrigin, instant });
+                var meeting = await conferences.FindById(id);
+                var instant = meeting?.HrmMeeting?.Instant == true;
+                // The caller chose a video call, so their camera starts on. The person answering switches theirs on if they want to be seen.
+                var caller = instant && meeting!.Configuration.Moderators.Contains(result.Subject);
+                return Ok(new { accessToken = result.Token, subject = result.Subject, name = result.Name, expiresAt = result.Expires, parentOrigin = result.ParentOrigin, instant, caller });
             }
             catch (SecurityTokenException) { return Unauthorized(new { message = "Open this meeting again from where you started." }); }
         }

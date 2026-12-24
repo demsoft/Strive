@@ -136,7 +136,12 @@ namespace Strive.Tests.Controllers
             mediator.Verify(m => m.Send(It.IsAny<Strive.Core.Services.ConferenceControl.Requests.OpenConferenceRequest>(), It.IsAny<CancellationToken>()), Times.Once);
             var value = System.Text.Json.JsonSerializer.Serialize(ticket.Value);
             var redeemed = Assert.IsType<OkObjectResult>(await controller.Redeem(saved.ConferenceId, new HrmMeetingsController.Redemption { Ticket = System.Text.Json.JsonDocument.Parse(value).RootElement.GetProperty("ticket").GetString()! }));
-            Assert.Contains("\"instant\":true", System.Text.Json.JsonSerializer.Serialize(redeemed.Value));
+            var answered = System.Text.Json.JsonSerializer.Serialize(redeemed.Value);
+            Assert.Contains("\"instant\":true", answered);
+            Assert.Contains("\"caller\":false", answered);
+            var own = System.Text.Json.JsonSerializer.Serialize(Assert.IsType<OkObjectResult>(await controller.Ticket(saved.ConferenceId, As("staff-a"))).Value);
+            var started = Assert.IsType<OkObjectResult>(await controller.Redeem(saved.ConferenceId, new HrmMeetingsController.Redemption { Ticket = System.Text.Json.JsonDocument.Parse(own).RootElement.GetProperty("ticket").GetString()! }));
+            Assert.Contains("\"caller\":true", System.Text.Json.JsonSerializer.Serialize(started.Value));
         }
         [Fact] public async Task ConfirmedHostsCanOpenExistingRoomsAndOthersStayParticipants()
         {

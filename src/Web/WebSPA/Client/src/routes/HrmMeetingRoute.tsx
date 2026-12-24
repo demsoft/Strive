@@ -15,7 +15,7 @@ import ConferenceRoute from './ConferenceRoute';
 import { close } from 'src/store/signal/actions';
 
 type Props = RouteComponentProps<{ id: string }>;
-type Session = { accessToken: string; subject: string; name: string; expiresAt: string; parentOrigin: string; portalName?: string; portalLogo?: string; partner?: boolean; instant?: boolean };
+type Session = { accessToken: string; subject: string; name: string; expiresAt: string; parentOrigin: string; portalName?: string; portalLogo?: string; partner?: boolean; instant?: boolean; caller?: boolean };
 
 export default function HrmMeetingRoute(props: Props) {
    const id = props.match.params.id;
@@ -88,11 +88,12 @@ function HrmMeetingSession({ session, children }: { session: Session; children: 
    }, [user]);
    useLayoutEffect(() => {
       dispatch(setParticipantId(session.subject));
-      // Pressing Call or Answer in HRM was the decision to talk: no device check, camera and microphone on.
+      // Pressing Call or Answer in HRM was the decision to talk: no device check, microphone on. The caller chose a
+      // video call, so their camera is on; the person answering switches theirs on when they want to be seen.
       if (session.instant) {
          dispatch(userInteractionMade());
          dispatch(setJoinWithMic(true));
-         dispatch(setJoinWithWebcam(true));
+         dispatch(setJoinWithWebcam(session.caller === true));
       }
       const apiOrigin = new URL(settings.conferenceUrl).origin;
       const interceptor = axios.interceptors.request.use(request => {
