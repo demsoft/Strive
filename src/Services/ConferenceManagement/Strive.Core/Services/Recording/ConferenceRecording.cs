@@ -46,6 +46,12 @@ namespace Strive.Core.Services.Recording
         public string? StorageKey { get; set; }
 
         /// <summary>
+        ///     The organization of another application (GOS HRM) whose meeting this recorded: its recordings are listed
+        ///     and counted together. Null for a meeting of GOS Meet itself.
+        /// </summary>
+        public string? HrmOwner { get; init; }
+
+        /// <summary>
         ///     What is recorded. Recordings from before this existed are meetings.
         /// </summary>
         public RecordingKind Kind { get; init; } = RecordingKind.Meeting;

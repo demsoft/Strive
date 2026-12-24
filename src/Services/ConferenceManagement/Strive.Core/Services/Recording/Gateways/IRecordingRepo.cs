@@ -22,6 +22,12 @@ namespace Strive.Core.Services.Recording.Gateways
         /// <summary>The recordings that a participant started, newest first (at most the given number)</summary>
         Task<IReadOnlyList<ConferenceRecording>> FindStartedBy(string participantId, int limit);
 
+        /// <summary>The recordings of an organization of another application, newest first</summary>
+        Task<IReadOnlyList<ConferenceRecording>> FindOfHrmOwner(string owner, int limit);
+
+        /// <summary>The bytes that the recordings of that organization take in the storage</summary>
+        Task<long> SumSizeOfHrmOwner(string owner);
+
         Task<IReadOnlyList<ConferenceRecording>> FindExpired(DateTimeOffset now);
 
         /// <summary>

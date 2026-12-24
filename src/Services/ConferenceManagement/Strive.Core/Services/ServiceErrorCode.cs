@@ -36,6 +36,7 @@ namespace Strive.Core.Services
         Recording_NotRecording,
         Recording_StartFailed,
         Recording_NotFound,
+        Recording_StorageFull,
 
         // Watch together
         WatchTogether_InvalidVideoUrl,

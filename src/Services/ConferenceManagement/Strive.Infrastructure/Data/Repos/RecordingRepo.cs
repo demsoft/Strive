@@ -59,6 +59,9 @@ namespace Strive.Infrastructure.Data.Repos
                 new CreateIndexOptions {Unique = true}));
             await Collection.Indexes.CreateOneAsync(new CreateIndexModel<ConferenceRecording>(
                 Builders<ConferenceRecording>.IndexKeys.Ascending(x => x.ExpiresAt)));
+            await Collection.Indexes.CreateOneAsync(new CreateIndexModel<ConferenceRecording>(
+                Builders<ConferenceRecording>.IndexKeys.Ascending(x => x.HrmOwner),
+                new CreateIndexOptions {Sparse = true}));
         }
 
         public async Task<bool> TryCreate(ConferenceRecording recording)
@@ -101,6 +104,21 @@ namespace Strive.Infrastructure.Data.Repos
         {
             return await Collection.Find(x => x.StartedBy == participantId)
                 .SortByDescending(x => x.StartedAt).Limit(limit).ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<ConferenceRecording>> FindOfHrmOwner(string owner, int limit)
+        {
+            return await Collection.Find(x => x.HrmOwner == owner)
+                .SortByDescending(x => x.StartedAt).Limit(limit).ToListAsync();
+        }
+
+        public async Task<long> SumSizeOfHrmOwner(string owner)
+        {
+            var sizes = await Collection.Find(x => x.HrmOwner == owner)
+                .Project(x => new {x.SizeBytes, x.TracksSizeBytes}).ToListAsync();
+            long total = 0;
+            foreach (var size in sizes) total += (size.SizeBytes ?? 0) + (size.TracksSizeBytes ?? 0);
+            return total;
         }
 
         public async Task<IReadOnlyList<ConferenceRecording>> FindExpired(DateTimeOffset now)

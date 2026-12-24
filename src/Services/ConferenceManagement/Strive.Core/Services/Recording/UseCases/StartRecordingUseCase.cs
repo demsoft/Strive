@@ -43,10 +43,16 @@ namespace Strive.Core.Services.Recording.UseCases
             var conference = await _mediator.Send(new FindConferenceByIdRequest(conferenceId), cancellationToken);
             if (!_options.Enabled || !conference.Configuration.Recording.IsEnabled) return RecordingError.NotEnabled;
 
+            // A meeting of another application records into its organization's allowance: nothing starts once it is used up.
+            var hrm = conference.HrmMeeting;
+            if (hrm?.RecordingLimitBytes is { } limit &&
+                await _repository.SumSizeOfHrmOwner(hrm.RecordingOwner) >= limit) return RecordingError.StorageFull;
+
             var now = _timeProvider.GetUtcNow();
             var recordingId = RecordingTokens.CreateRecordingId();
             var recording = new ConferenceRecording(recordingId, conferenceId, participantId, now,
-                now.AddDays(_options.RetentionDays), RecordingTokens.CreateShareToken()) {Kind = request.Kind};
+                now.AddDays(_options.RetentionDays), RecordingTokens.CreateShareToken())
+                {Kind = request.Kind, HrmOwner = hrm?.RecordingOwner};
 
             // the repository refuses a second unfinished recording of the same conference, this also covers two
             // moderators pressing the button at the same time

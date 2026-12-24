@@ -14,5 +14,13 @@ namespace Strive.Core.Domain.Entities
         public string[] Participants { get; set; } = Array.Empty<string>();
         /// <summary>People from outside the organization, such as a candidate. Only they wait to be let in by a host.</summary>
         public string[] Guests { get; set; } = Array.Empty<string>();
+        /// <summary>
+        ///     How much of its organization's storage is left for recordings, as the owning application worked it out
+        ///     from the organization's one storage total (files and recordings together). Null: not limited here.
+        /// </summary>
+        public long? RecordingLimitBytes { get; set; }
+
+        /// <summary>What the recordings of one organization are counted under: the partner and its organization.</summary>
+        public string RecordingOwner => (Partner ?? "") + ":" + Organization;
     }
 }

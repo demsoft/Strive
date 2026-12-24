@@ -46,6 +46,8 @@ namespace Strive.Controllers
             [Required, MinLength(1), MaxLength(50)] public string[] Participants { get; set; } = Array.Empty<string>();
             // Hosts may record only when the system that set up the meeting allowed it.
             public bool AllowRecording { get; set; }
+            /// <summary>The recording allowance of the organization in bytes; recording stops being offered once its recordings reach it.</summary>
+            [Range(0, long.MaxValue)] public long? RecordingLimitBytes { get; set; }
             /// <summary>A call placed now rather than a meeting planned for later.</summary>
             public bool Instant { get; set; }
             /// <summary>Participants from outside the organization: a host lets each of them in. Everybody else goes straight in.</summary>
@@ -102,7 +104,7 @@ namespace Strive.Controllers
             if (existing == null)
             {
                 var conference = new Conference(id) {
-                    HrmMeeting = new HrmMeetingOwnership { Partner = caller == "" ? null : caller, Organization = request.Organization, ExternalId = request.ExternalId, EndsAt = request.EndsAt, Instant = request.Instant,
+                    HrmMeeting = new HrmMeetingOwnership { Partner = caller == "" ? null : caller, Organization = request.Organization, ExternalId = request.ExternalId, EndsAt = request.EndsAt, RecordingLimitBytes = request.AllowRecording ? request.RecordingLimitBytes : null, Instant = request.Instant,
                         Guests = request.Guests.Distinct().Select(p => HrmMeetingBridge.ParticipantId(request.Organization, p)).ToArray(),
                         Participants = request.Participants.Distinct().Select(p => HrmMeetingBridge.ParticipantId(request.Organization, p)).ToArray() },
                     Configuration = new ConferenceConfiguration { Name = request.Title, StartTime = request.StartsAt,
