@@ -141,6 +141,23 @@ namespace Strive.Infrastructure.Data.Repos
             return Collection.ReplaceOneAsync(x => x.RecordingId == recording.RecordingId, recording);
         }
 
+        public Task AddAccessRequest(string recordingId, RecordingAccessRequest request)
+        {
+            return Collection.UpdateOneAsync(x => x.RecordingId == recordingId,
+                Builders<ConferenceRecording>.Update.Push(x => x.AccessRequests, request));
+        }
+
+        public async Task<bool> ReplaceAccessRequest(string recordingId, RecordingAccessRequest request,
+            string expectedStatus)
+        {
+            var result = await Collection.UpdateOneAsync(Builders<ConferenceRecording>.Filter.And(
+                    Builders<ConferenceRecording>.Filter.Eq(x => x.RecordingId, recordingId),
+                    Builders<ConferenceRecording>.Filter.ElemMatch(x => x.AccessRequests,
+                        x => x.RequestId == request.RequestId && x.Status == expectedStatus)),
+                Builders<ConferenceRecording>.Update.Set("AccessRequests.$", request));
+            return result.ModifiedCount == 1;
+        }
+
         public Task Delete(string recordingId)
         {
             return Collection.DeleteOneAsync(x => x.RecordingId == recordingId);

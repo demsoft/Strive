@@ -12,7 +12,10 @@ namespace Strive.Infrastructure.Data
         {
             MongoClient = new MongoClient(options.Value.ConnectionString);
             var database = MongoClient.GetDatabase(options.Value.DatabaseName);
-            Collection = database.GetCollection<T>(options.Value.CollectionNames[typeof(T).Name]);
+            // a settings file written before a store existed does not name its collection: it then goes by its own name
+            Collection = database.GetCollection<T>(options.Value.CollectionNames.TryGetValue(typeof(T).Name, out var name)
+                ? name
+                : typeof(T).Name);
         }
     }
 }

@@ -10,7 +10,7 @@ namespace Strive.Infrastructure.Data
 
         public Dictionary<string, string> CollectionNames { get; set; } = new()
         {
-            {"Conference", "Conference"}, {"ConferenceLink", "ConferenceLink"}, {"ConferenceRecording", "Recording"},
+            {"Conference", "Conference"}, {"ConferenceLink", "ConferenceLink"}, {"ConferenceRecording", "Recording"}, {"RecordingAccessPolicy", "RecordingAccessPolicy"},
             {"AdminSample", "AdminMetrics"}, {"CreatorProfile", "Creator"},
             {"PaidSession", "PaidSession"}, {"SessionReport", "SessionReport"}, {"TicketOrder", "TicketOrder"}, {"Entitlement", "Entitlement"}, {"PassEntitlement", "PassEntitlement"}, {"CreatorPhoto", "CreatorPhoto"}, {"Video", "Video"}, {"VideoEntitlement", "VideoEntitlement"}, {"VideoReport", "VideoReport"}, {"PassSubscription", "PassSubscription"}, {"Follow", "Follow"}, {"VideoLike", "VideoLike"}, {"VideoComment", "VideoComment"},
         };

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Strive.Core.Services.Recording
 {
@@ -81,6 +82,11 @@ namespace Strive.Core.Services.Recording
         ///     The secret part of the share link
         /// </summary>
         public string ShareToken { get; init; }
+
+        /// <summary>
+        ///     Requests by people who were not on the meeting to open this recording, newest last
+        /// </summary>
+        public List<RecordingAccessRequest>? AccessRequests { get; set; }
 
         /// <summary>
         ///     The recording is deleted after this date

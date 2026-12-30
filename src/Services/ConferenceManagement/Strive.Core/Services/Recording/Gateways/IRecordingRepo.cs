@@ -37,6 +37,16 @@ namespace Strive.Core.Services.Recording.Gateways
 
         Task Update(ConferenceRecording recording);
 
+        /// <summary>
+        ///     Adds one request without rewriting the rest of the recording
+        /// </summary>
+        Task AddAccessRequest(string recordingId, RecordingAccessRequest request);
+
+        /// <summary>
+        ///     Replaces one request, only while it still has the status the caller read. False: somebody else decided first.
+        /// </summary>
+        Task<bool> ReplaceAccessRequest(string recordingId, RecordingAccessRequest request, string expectedStatus);
+
         Task Delete(string recordingId);
     }
 }
