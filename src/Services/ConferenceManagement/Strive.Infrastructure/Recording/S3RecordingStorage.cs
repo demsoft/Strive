@@ -100,6 +100,9 @@ namespace Strive.Infrastructure.Recording
 
         public Uri GetPlaybackUrl(string storageKey, TimeSpan validFor) => _default.GetPlaybackUrl(storageKey, validFor);
 
+        public Uri GetDownloadUrl(string storageKey, TimeSpan validFor, string fileName) =>
+            _default.GetDownloadUrl(storageKey, validFor, fileName);
+
         public Task Delete(string storageKey, CancellationToken cancellationToken = default) =>
             _default.Delete(storageKey, cancellationToken);
 
@@ -125,6 +128,19 @@ namespace Strive.Infrastructure.Recording
                     : "video/mp4",
                 ContentDisposition = "inline",
             };
+        }
+
+        /// <summary>
+        ///     Letters, digits, spaces and a few marks only: the name travels in a header. Keeps the file's own ending.
+        /// </summary>
+        public static string SafeFileName(string? name, string storageKey)
+        {
+            var extension = System.IO.Path.GetExtension(storageKey);
+            var clean = Regex.Replace(name ?? "", @"[^A-Za-z0-9 ._()-]+", " ").Trim(' ', '.');
+            clean = Regex.Replace(clean, @"\s+", " ");
+            if (clean.Length > 80) clean = clean.Substring(0, 80).Trim();
+            if (clean.Length == 0) clean = "Recording";
+            return clean.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? clean : clean + extension;
         }
 
         public void Dispose()
@@ -181,6 +197,20 @@ namespace Strive.Infrastructure.Recording
                 });
 
                 return new Uri(url);
+            }
+
+            public Uri GetDownloadUrl(string storageKey, TimeSpan validFor, string fileName)
+            {
+                var headers = GetResponseHeaders(storageKey);
+                headers.ContentDisposition = $"attachment; filename=\"{SafeFileName(fileName, storageKey)}\"";
+                return new Uri(_lazyPublicClient.Value.GetPreSignedURL(new GetPreSignedUrlRequest
+                {
+                    BucketName = _bucket,
+                    Key = storageKey,
+                    Verb = HttpVerb.GET,
+                    Expires = DateTime.UtcNow.Add(validFor),
+                    ResponseHeaderOverrides = headers,
+                }));
             }
 
             public async Task Delete(string storageKey, CancellationToken cancellationToken = default)

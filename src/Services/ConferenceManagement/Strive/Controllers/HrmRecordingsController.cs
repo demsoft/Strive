@@ -78,7 +78,7 @@ namespace Strive.Controllers
         }
 
         [HttpGet("{id}/playback")]
-        public async Task<IActionResult> Playback(string id, [FromQuery] Scope scope)
+        public async Task<IActionResult> Playback(string id, [FromQuery] Scope scope, [FromQuery] bool download = false)
         {
             var caller = Caller;
             if (caller == null) return Unauthorized(new { message = "Meeting service authentication required." });
@@ -88,7 +88,11 @@ namespace Strive.Controllers
             if (!MaySee(recording, meeting, HrmMeetingBridge.ParticipantId(scope.Organization, scope.Employee), scope.Everything)) return NotFound();
             if (recording is not {Status: RecordingStatus.Ready, StorageKey: not null})
                 return Conflict(new { message = "This recording is not ready yet." });
-            return Ok(new { url = (recording.Storage == null ? storage : storage.For(recording.Storage)).GetPlaybackUrl(recording.StorageKey, options.PlaybackUrlValidFor).ToString(),
+            var store = recording.Storage == null ? storage : storage.For(recording.Storage);
+            // Saved under the meeting's name and day, so several downloads can be told apart.
+            var name = (meeting?.Configuration.Name ?? "Recording") + " " + recording.StartedAt.UtcDateTime.ToString("yyyy-MM-dd HH.mm");
+            return Ok(new { url = (download ? store.GetDownloadUrl(recording.StorageKey, options.PlaybackUrlValidFor, name)
+                    : store.GetPlaybackUrl(recording.StorageKey, options.PlaybackUrlValidFor)).ToString(),
                 expiresAt = DateTimeOffset.UtcNow.Add(options.PlaybackUrlValidFor) });
         }
 

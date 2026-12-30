@@ -15,6 +15,11 @@ namespace Strive.Core.Services.Recording.Gateways
         /// </summary>
         Uri GetPlaybackUrl(string storageKey, TimeSpan validFor);
 
+        /// <summary>
+        ///     A temporary link that saves the file on the person's device under that name, instead of playing it
+        /// </summary>
+        Uri GetDownloadUrl(string storageKey, TimeSpan validFor, string fileName);
+
         Task Delete(string storageKey, CancellationToken cancellationToken = default);
 
         Task<bool> Exists(string storageKey, CancellationToken cancellationToken = default);

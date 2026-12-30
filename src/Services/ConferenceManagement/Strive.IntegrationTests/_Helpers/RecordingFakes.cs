@@ -42,6 +42,11 @@ namespace Strive.IntegrationTests._Helpers
             return new Uri($"https://storage.test/{storageKey}?expires={(int) validFor.TotalSeconds}&sig=fake");
         }
 
+        public Uri GetDownloadUrl(string storageKey, TimeSpan validFor, string fileName)
+        {
+            return new Uri($"https://storage.test/{storageKey}?download={Uri.EscapeDataString(fileName)}&sig=fake");
+        }
+
         public Task Delete(string storageKey, CancellationToken cancellationToken = default)
         {
             Deleted.Add(storageKey);

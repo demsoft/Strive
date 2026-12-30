@@ -179,6 +179,21 @@ namespace Strive.Infrastructure.Tests.Recording
         }
 
         [Fact]
+        public void DownloadUrl_SavesUnderASafeName()
+        {
+            using var storage = new S3RecordingStorage(Options.Create(new RecordingStorageOptions
+            {
+                ServiceUrl = "https://account.r2.cloudflarestorage.com", Bucket = "b", AccessKeyId = "key", SecretAccessKey = "secret",
+            }));
+
+            var url = storage.GetDownloadUrl("recordings/conf1/rec1.mp4", TimeSpan.FromMinutes(5), "Sam \"White\"\r\n/../x 2026-12-30");
+            var disposition = HttpUtility.ParseQueryString(url.Query)["response-content-disposition"];
+
+            Assert.Equal("attachment; filename=\"Sam White .. x 2026-12-30.mp4\"", disposition);
+            Assert.Equal("Recording.mp4", S3RecordingStorage.SafeFileName(null, "a/b.mp4"));
+        }
+
+        [Fact]
         public void ApplicationStorage_Mistakes_StopAtStart()
         {
             Assert.Throws<InvalidOperationException>(() => S3RecordingStorage.ParseApplications("not json"));
