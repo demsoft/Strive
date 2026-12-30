@@ -337,7 +337,8 @@ namespace Strive.Controllers
                             x.Kind == Strive.Core.Services.Recording.RecordingKind.Meeting)
                 .OrderByDescending(x => x.StartedAt)
                 .Select(x => new ReplayDto(x.RecordingId, x.StartedAt, x.DurationSeconds,
-                    _recordingStorage.GetPlaybackUrl(x.StorageKey!, validFor).ToString(),
+                    (x.Storage == null ? _recordingStorage : _recordingStorage.For(x.Storage))
+                    .GetPlaybackUrl(x.StorageKey!, validFor).ToString(),
                     DateTimeOffset.UtcNow.Add(validFor)))
                 .ToArray();
 

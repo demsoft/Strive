@@ -52,5 +52,9 @@ namespace Strive.IntegrationTests._Helpers
         {
             return Task.FromResult(true);
         }
+
+        public string? StoreFor(string? application) => null;
+
+        public IRecordingStorage For(string store) => this;
     }
 }

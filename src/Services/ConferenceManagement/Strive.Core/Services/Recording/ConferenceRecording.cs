@@ -52,6 +52,12 @@ namespace Strive.Core.Services.Recording
         public string? HrmOwner { get; init; }
 
         /// <summary>
+        ///     The named storage that keeps the files, when the owning application has one of its own. Null: the default
+        ///     storage, as for every recording made before applications could have their own.
+        /// </summary>
+        public string? Storage { get; init; }
+
+        /// <summary>
         ///     What is recorded. Recordings from before this existed are meetings.
         /// </summary>
         public RecordingKind Kind { get; init; } = RecordingKind.Meeting;

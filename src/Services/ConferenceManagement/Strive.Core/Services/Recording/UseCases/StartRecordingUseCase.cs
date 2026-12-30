@@ -21,10 +21,11 @@ namespace Strive.Core.Services.Recording.UseCases
         private readonly RecordingOptions _options;
         private readonly TimeProvider _timeProvider;
         private readonly ILogger<StartRecordingUseCase> _logger;
+        private readonly IRecordingStorage _storage;
 
         public StartRecordingUseCase(IMediator mediator, IRecordingRepo repository, IRecorderClient recorder,
             IRecorderJoinTokenFactory tokenFactory, IOptions<RecordingOptions> options, TimeProvider timeProvider,
-            ILogger<StartRecordingUseCase> logger)
+            ILogger<StartRecordingUseCase> logger, IRecordingStorage storage)
         {
             _mediator = mediator;
             _repository = repository;
@@ -33,6 +34,7 @@ namespace Strive.Core.Services.Recording.UseCases
             _options = options.Value;
             _timeProvider = timeProvider;
             _logger = logger;
+            _storage = storage;
         }
 
         public async Task<SuccessOrError<Unit>> Handle(StartRecordingRequest request,
@@ -52,7 +54,11 @@ namespace Strive.Core.Services.Recording.UseCases
             var recordingId = RecordingTokens.CreateRecordingId();
             var recording = new ConferenceRecording(recordingId, conferenceId, participantId, now,
                 now.AddDays(_options.RetentionDays), RecordingTokens.CreateShareToken())
-                {Kind = request.Kind, HrmOwner = hrm?.RecordingOwner};
+                {
+                    Kind = request.Kind, HrmOwner = hrm?.RecordingOwner,
+                    // A meeting of another application is kept in that application's own storage, when it has one.
+                    Storage = hrm == null ? null : _storage.StoreFor(hrm.Partner ?? "hrm"),
+                };
 
             // the repository refuses a second unfinished recording of the same conference, this also covers two
             // moderators pressing the button at the same time
@@ -71,7 +77,8 @@ namespace Strive.Core.Services.Recording.UseCases
             {
                 await _recorder.Start(
                     new RecorderStartCommand(recordingId, conferenceId, token, storageKey,
-                        _options.MaxDurationMinutes, request.Kind, tracksStorageKey), cancellationToken);
+                        _options.MaxDurationMinutes, request.Kind, tracksStorageKey, recording.Storage),
+                    cancellationToken);
             }
             catch (Exception e)
             {

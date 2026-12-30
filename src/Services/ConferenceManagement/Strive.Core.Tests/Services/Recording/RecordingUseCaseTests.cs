@@ -75,7 +75,7 @@ namespace Strive.Core.Tests.Services.Recording
                 .Returns("join-token");
             return new StartRecordingUseCase(_mediator.Object, _repository.Object, _recorder.Object,
                 _tokenFactory.Object, Wrap(_options), new FixedTimeProvider(),
-                NullLogger<StartRecordingUseCase>.Instance);
+                NullLogger<StartRecordingUseCase>.Instance, _storage.Object);
         }
 
         // start

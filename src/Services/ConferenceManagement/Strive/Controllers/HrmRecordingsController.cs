@@ -88,7 +88,7 @@ namespace Strive.Controllers
             if (!MaySee(recording, meeting, HrmMeetingBridge.ParticipantId(scope.Organization, scope.Employee), scope.Everything)) return NotFound();
             if (recording is not {Status: RecordingStatus.Ready, StorageKey: not null})
                 return Conflict(new { message = "This recording is not ready yet." });
-            return Ok(new { url = storage.GetPlaybackUrl(recording.StorageKey, options.PlaybackUrlValidFor).ToString(),
+            return Ok(new { url = (recording.Storage == null ? storage : storage.For(recording.Storage)).GetPlaybackUrl(recording.StorageKey, options.PlaybackUrlValidFor).ToString(),
                 expiresAt = DateTimeOffset.UtcNow.Add(options.PlaybackUrlValidFor) });
         }
 

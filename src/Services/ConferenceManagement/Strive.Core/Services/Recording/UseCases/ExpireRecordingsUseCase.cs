@@ -54,10 +54,11 @@ namespace Strive.Core.Services.Recording.UseCases
             {
                 try
                 {
+                    var storage = recording.Storage == null ? _storage : _storage.For(recording.Storage);
                     if (recording.StorageKey != null)
-                        await _storage.Delete(recording.StorageKey, cancellationToken);
+                        await storage.Delete(recording.StorageKey, cancellationToken);
                     if (recording.TracksStorageKey != null)
-                        await _storage.Delete(recording.TracksStorageKey, cancellationToken);
+                        await storage.Delete(recording.TracksStorageKey, cancellationToken);
                     await _repository.Delete(recording.RecordingId);
 
                     _logger.LogInformation("Deleted expired recording {recordingId}", recording.RecordingId);

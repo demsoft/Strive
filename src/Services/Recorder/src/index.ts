@@ -28,7 +28,7 @@ async function main() {
          config,
          system: createSystem(log),
          reporter: new HttpReporter(config, log),
-         uploader: new S3Uploader(config.storage, log),
+         uploader: new S3Uploader(config.storage, log, config.applicationStorage),
          log,
       },
       log,

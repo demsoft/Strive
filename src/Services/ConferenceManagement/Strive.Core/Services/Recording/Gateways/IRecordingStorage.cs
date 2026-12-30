@@ -18,5 +18,17 @@ namespace Strive.Core.Services.Recording.Gateways
         Task Delete(string storageKey, CancellationToken cancellationToken = default);
 
         Task<bool> Exists(string storageKey, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        ///     The name of the storage an application keeps its own recordings in (its own bucket, with the shared keys
+        ///     or keys of its own), or null if it has none and uses the default storage. Stored with the recording.
+        /// </summary>
+        string? StoreFor(string? application);
+
+        /// <summary>
+        ///     The storage with that name, as <see cref="StoreFor" /> returned it when the recording was made. Throws if
+        ///     it is no longer set up: a recording is never looked for in another application's storage.
+        /// </summary>
+        IRecordingStorage For(string store);
     }
 }

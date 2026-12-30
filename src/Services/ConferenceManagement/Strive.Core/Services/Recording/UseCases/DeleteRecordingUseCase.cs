@@ -29,9 +29,10 @@ namespace Strive.Core.Services.Recording.UseCases
                 or RecordingStatus.Finalizing)
                 return RecordingError.AlreadyRecording;
 
-            if (recording.StorageKey != null) await _storage.Delete(recording.StorageKey, cancellationToken);
+            var storage = recording.Storage == null ? _storage : _storage.For(recording.Storage);
+            if (recording.StorageKey != null) await storage.Delete(recording.StorageKey, cancellationToken);
             if (recording.TracksStorageKey != null)
-                await _storage.Delete(recording.TracksStorageKey, cancellationToken);
+                await storage.Delete(recording.TracksStorageKey, cancellationToken);
             await _repository.Delete(recording.RecordingId);
 
             return Unit.Value;

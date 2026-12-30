@@ -7,27 +7,47 @@ import { Uploader } from './types';
 
 /** Uploads to an S3 compatible store (Cloudflare R2, MinIO, AWS S3) as a multipart upload. */
 export class S3Uploader implements Uploader {
-   private readonly client: S3Client;
+   private readonly clients = new Map<string, { client: S3Client; bucket: string }>();
 
    constructor(
       private readonly config: Config['storage'],
       private readonly log: Logger,
-   ) {
-      this.client = new S3Client({
-         region: config.region,
-         endpoint: config.endpoint,
-         forcePathStyle: config.forcePathStyle,
-         credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
-      });
+      private readonly applications: Config['applicationStorage'] = {},
+   ) {}
+
+   has(storage: string): boolean {
+      return Object.prototype.hasOwnProperty.call(this.applications, storage);
    }
 
-   async upload(file: string, storageKey: string): Promise<number> {
+   /** One client per storage, made when first used. An unknown name is refused: never the wrong company's bucket. */
+   private target(storage?: string | null) {
+      const name = storage ?? '';
+      let target = this.clients.get(name);
+      if (!target) {
+         if (name && !this.has(name)) throw new Error(`No storage is set up for "${name}"`);
+         const config = name ? this.applications[name] : this.config;
+         target = {
+            bucket: config.bucket,
+            client: new S3Client({
+               region: config.region,
+               endpoint: config.endpoint,
+               forcePathStyle: config.forcePathStyle,
+               credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+            }),
+         };
+         this.clients.set(name, target);
+      }
+      return target;
+   }
+
+   async upload(file: string, storageKey: string, storage?: string | null): Promise<number> {
+      const { client, bucket } = this.target(storage);
       const size = statSync(file).size;
 
       const upload = new Upload({
-         client: this.client,
+         client,
          params: {
-            Bucket: this.config.bucket,
+            Bucket: bucket,
             Key: storageKey,
             Body: createReadStream(file),
             ContentType: storageKey.endsWith('.zip') ? 'application/zip' : storageKey.endsWith('.m4a') ? 'audio/mp4' : 'video/mp4',

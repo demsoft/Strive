@@ -53,6 +53,7 @@ export class RecordingSession {
          startedAt: '',
          kind: command.kind ?? 'meeting',
          tracksStorageKey: command.tracksStorageKey ?? null,
+         storage: command.storage ?? null,
       };
    }
 

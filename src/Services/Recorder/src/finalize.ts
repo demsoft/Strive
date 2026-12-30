@@ -14,6 +14,8 @@ export type RecordingMeta = {
    /** a meeting is recorded as a video; a rehearsal as sound only, with a track for everybody (default: meeting) */
    kind?: 'meeting' | 'rehearsal';
    tracksStorageKey?: string | null;
+   /** the application whose storage keeps this recording; left out: the default storage */
+   storage?: string | null;
    /** milliseconds since 1970 when the capture of the mix started: time zero of every track */
    captureStartedAtMs?: number;
 };
@@ -52,10 +54,10 @@ export async function isDone(dir: string): Promise<boolean> {
 type Deps = { system: SystemOps; uploader: Uploader; reporter: Reporter; log: Logger; retryDelayMs?: number };
 
 /** @returns the size, or null if it did not work */
-async function uploadWithRetries(file: string, storageKey: string, deps: Deps): Promise<number | null> {
+async function uploadWithRetries(file: string, storageKey: string, deps: Deps, storage?: string | null): Promise<number | null> {
    for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
       try {
-         return await deps.uploader.upload(file, storageKey);
+         return await deps.uploader.upload(file, storageKey, storage);
       } catch (error) {
          deps.log.error('Upload failed', { storageKey, attempt, error: String(error) });
          if (attempt < UPLOAD_ATTEMPTS) await new Promise((r) => setTimeout(r, deps.retryDelayMs ?? 5000 * attempt));
@@ -103,7 +105,7 @@ export async function finalizeRecording(dir: string, meta: RecordingMeta, deps: 
       .then(parseDuration)
       .catch(() => null);
 
-   const uploadedBytes = await uploadWithRetries(toUpload, meta.storageKey, deps);
+   const uploadedBytes = await uploadWithRetries(toUpload, meta.storageKey, deps, meta.storage);
 
    if (uploadedBytes === null) {
       // keep the file, there is something to rescue by hand
@@ -119,7 +121,7 @@ export async function finalizeRecording(dir: string, meta: RecordingMeta, deps: 
       try {
          const archive = await buildTracksArchive(dir, meta.captureStartedAtMs, durationSeconds, { system, log });
          if (archive) {
-            const sizeBytes = await uploadWithRetries(archive, meta.tracksStorageKey, deps);
+            const sizeBytes = await uploadWithRetries(archive, meta.tracksStorageKey, deps, meta.storage);
             if (sizeBytes !== null) tracks = { storageKey: meta.tracksStorageKey, sizeBytes };
          }
       } catch (error) {

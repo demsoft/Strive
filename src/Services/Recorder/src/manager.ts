@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Config } from './config';
+import { Config, STORAGE_NAME } from './config';
 import { finalizeRecording, isDone, readMeta } from './finalize';
 import { Logger } from './logger';
 import { RecordingSession, SessionDeps } from './session';
@@ -22,6 +22,7 @@ export function validateCommand(command: StartCommand): string | null {
       return 'storageKey is invalid';
    if (kind === 'rehearsal' && !/^recordings\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+-tracks\.zip$/.test(command.tracksStorageKey ?? ''))
       return 'tracksStorageKey is invalid';
+   if (command.storage != null && !STORAGE_NAME.test(command.storage)) return 'storage is invalid';
    if (!Number.isInteger(command.maxDurationMinutes) || command.maxDurationMinutes < 1 || command.maxDurationMinutes > 24 * 60)
       return 'maxDurationMinutes is invalid';
    return null;
@@ -55,6 +56,10 @@ export class RecorderManager {
       command = { ...command, kind: String(command?.kind ?? 'meeting').toLowerCase() as StartCommand['kind'] };
       const problem = validateCommand(command);
       if (problem) throw new RangeError(problem);
+      // An application's storage that is not set up here is refused before anything is recorded: a recording must never
+      // fall back into another application's bucket, or be lost after the call.
+      if (command.storage && !Object.prototype.hasOwnProperty.call(this.deps.config.applicationStorage ?? {}, command.storage))
+         throw new RangeError('storage is not set up');
 
       if (this.sessions.has(command.recordingId)) throw new DuplicateRecordingError(command.recordingId);
       if (this.sessions.size >= this.deps.config.maxConcurrentRecordings) throw new RecorderBusyError();

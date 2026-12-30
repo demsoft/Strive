@@ -30,5 +30,14 @@ namespace Strive.Infrastructure.Recording
         ///     Required by the local storage of the development setup, R2 and AWS S3 use virtual hosted style addressing
         /// </summary>
         public bool ForcePathStyle { get; set; }
+
+        /// <summary>
+        ///     Storage of the applications that keep their recordings apart, as one JSON object by application name:
+        ///     {"hrm":{"bucket":"goshrm-recordings"},"rms":{"bucket":"…","accessKeyId":"…","secretAccessKey":"…"}}.
+        ///     Whatever an application leaves out is taken from the settings above: only a bucket means one shared key
+        ///     for several buckets, its own keys mean it is independent (another account, a client's own storage).
+        ///     The recorder reads the same value.
+        /// </summary>
+        public string? Applications { get; set; }
     }
 }

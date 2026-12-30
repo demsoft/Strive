@@ -131,11 +131,12 @@ namespace Strive.Controllers
                 return Unauthorized();
 
             var conference = await _conferences.FindById(recording.ConferenceId);
-            var url = _storage.GetPlaybackUrl(recording.StorageKey, _options.PlaybackUrlValidFor);
+            var storage = recording.Storage == null ? _storage : _storage.For(recording.Storage);
+            var url = storage.GetPlaybackUrl(recording.StorageKey, _options.PlaybackUrlValidFor);
 
             var tracksUrl = recording.TracksStorageKey == null
                 ? null
-                : _storage.GetPlaybackUrl(recording.TracksStorageKey, _options.PlaybackUrlValidFor).ToString();
+                : storage.GetPlaybackUrl(recording.TracksStorageKey, _options.PlaybackUrlValidFor).ToString();
 
             return new SharedRecordingDto(conference?.Configuration.Name, recording.StartedAt,
                 recording.DurationSeconds, url.ToString(), _timeProvider.GetUtcNow().Add(_options.PlaybackUrlValidFor),

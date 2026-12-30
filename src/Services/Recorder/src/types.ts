@@ -9,6 +9,8 @@ export type StartCommand = {
    kind?: 'meeting' | 'rehearsal';
    /** where the archive with the tracks is stored (rehearsals) */
    tracksStorageKey?: string | null;
+   /** the application whose storage keeps this recording; left out: the default storage */
+   storage?: string | null;
 };
 
 /** What the recorder reports back (RecorderReport on the server, enums in camel case). */
@@ -28,7 +30,9 @@ export interface Reporter {
 
 export interface Uploader {
    /** Upload the file in parts, returns the size in bytes. */
-   upload(file: string, storageKey: string): Promise<number>;
+   upload(file: string, storageKey: string, storage?: string | null): Promise<number>;
+   /** whether an application's storage is set up here */
+   has?(storage: string): boolean;
 }
 
 export class RecorderBusyError extends Error {}

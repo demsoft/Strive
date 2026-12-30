@@ -144,6 +144,51 @@ namespace Strive.Infrastructure.Tests.Recording
         }
 
         [Fact]
+        public void ApplicationStorage_OwnBucketWithSharedKeys_AndOwnAccount()
+        {
+            using var storage = new S3RecordingStorage(Options.Create(new RecordingStorageOptions
+            {
+                ServiceUrl = "https://account.r2.cloudflarestorage.com",
+                Bucket = "strive-recordings",
+                AccessKeyId = "key",
+                SecretAccessKey = "secret",
+                Applications =
+                    "{\"HRM\":{\"bucket\":\"goshrm-recordings\"}," +
+                    "\"rms\":{\"bucket\":\"gosrms\",\"endpoint\":\"https://other.r2.cloudflarestorage.com\",\"accessKeyId\":\"rms-key\",\"secretAccessKey\":\"rms-secret\"}}",
+            }));
+
+            Assert.Equal("hrm", storage.StoreFor("hrm"));
+            Assert.Equal("rms", storage.StoreFor("RMS"));
+            Assert.Null(storage.StoreFor("unknown"));
+            Assert.Null(storage.StoreFor(null));
+
+            var hrm = storage.For("hrm").GetPlaybackUrl("recordings/conf1/rec1.mp4", TimeSpan.FromMinutes(5));
+            Assert.Equal("goshrm-recordings.account.r2.cloudflarestorage.com", hrm.Host);
+            Assert.Contains("Credential=key", Uri.UnescapeDataString(hrm.Query));
+
+            var rms = storage.For("rms").GetPlaybackUrl("recordings/conf1/rec1.mp4", TimeSpan.FromMinutes(5));
+            Assert.Equal("gosrms.other.r2.cloudflarestorage.com", rms.Host);
+            Assert.Contains("Credential=rms-key", Uri.UnescapeDataString(rms.Query));
+
+            // the default storage is untouched
+            var own = storage.GetPlaybackUrl("recordings/conf1/rec1.mp4", TimeSpan.FromMinutes(5));
+            Assert.Equal("strive-recordings.account.r2.cloudflarestorage.com", own.Host);
+
+            // a recording is never looked for in another application's storage
+            Assert.Throws<InvalidOperationException>(() => storage.For("gone"));
+        }
+
+        [Fact]
+        public void ApplicationStorage_Mistakes_StopAtStart()
+        {
+            Assert.Throws<InvalidOperationException>(() => S3RecordingStorage.ParseApplications("not json"));
+            Assert.Throws<InvalidOperationException>(() =>
+                S3RecordingStorage.ParseApplications("{\"hrm\":{\"bucket\":\"b\",\"accessKeyId\":\"only\"}}"));
+            Assert.Throws<InvalidOperationException>(() => S3RecordingStorage.ParseApplications("{\"../x\":{}}"));
+            Assert.Empty(S3RecordingStorage.ParseApplications(" "));
+        }
+
+        [Fact]
         public void Storage_NotConfigured_DoesNotFailUntilUsed()
         {
             using var storage = new S3RecordingStorage(Options.Create(new RecordingStorageOptions()));
