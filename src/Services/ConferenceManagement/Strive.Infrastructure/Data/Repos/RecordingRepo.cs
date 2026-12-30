@@ -34,6 +34,8 @@ namespace Strive.Infrastructure.Data.Repos
                 config.MapMember(x => x.EndedAt).SetSerializer(
                     new NullableSerializer<DateTimeOffset>(new DateTimeOffsetSerializer(BsonType.DateTime)));
                 config.MapMember(x => x.ExpiresAt).SetSerializer(new DateTimeOffsetSerializer(BsonType.DateTime));
+                // never written as null: a request is added to the list in place, which needs a list or nothing there
+                config.MapMember(x => x.AccessRequests).SetIgnoreIfNull(true);
                 config.SetIgnoreExtraElements(true);
             });
         }

@@ -92,7 +92,8 @@ namespace Strive.Controllers
             var recording = await recordings.FindById(id);
             if (recording?.HrmOwner != caller + ":" + scope.Organization) return NotFound();
             var meeting = await conferences.FindById(recording.ConferenceId);
-            if (!MaySee(recording, meeting, HrmMeetingBridge.ParticipantId(scope.Organization, scope.Employee), scope.Everything)) return NotFound();
+            var viewer = HrmMeetingBridge.ParticipantId(scope.Organization, scope.Employee);
+            if (!MaySee(recording, meeting, viewer, scope.Everything)) return NotFound();
             if (recording is not {Status: RecordingStatus.Ready, StorageKey: not null})
                 return Conflict(new { message = "This recording is not ready yet." });
             var store = recording.Storage == null ? storage : storage.For(recording.Storage);
@@ -100,7 +101,9 @@ namespace Strive.Controllers
             var name = (meeting?.Configuration.Name ?? "Recording") + " " + recording.StartedAt.UtcDateTime.ToString("yyyy-MM-dd HH.mm");
             return Ok(new { url = (download ? store.GetDownloadUrl(recording.StorageKey, options.PlaybackUrlValidFor, name)
                     : store.GetPlaybackUrl(recording.StorageKey, options.PlaybackUrlValidFor)).ToString(),
-                expiresAt = DateTimeOffset.UtcNow.Add(options.PlaybackUrlValidFor) });
+                expiresAt = DateTimeOffset.UtcNow.Add(options.PlaybackUrlValidFor),
+                // Opened by somebody who was not on it, under an approved request: the application writes that down.
+                viaRequest = !scope.Everything && !WasOn(recording, meeting, viewer) });
         }
 
         [HttpDelete("{id}")]
@@ -318,6 +321,14 @@ namespace Strive.Controllers
             [Required, MaxLength(100)] public string Employee { get; set; } = "";
             /// <summary>The one approver. Empty: nobody, and requests cannot be escalated.</summary>
             [MaxLength(100)] public string? Approver { get; set; }
+        }
+
+        [HttpGet("access/approver")]
+        public async Task<IActionResult> Approver([FromQuery, Required, MaxLength(128)] string organization)
+        {
+            var caller = Caller;
+            if (caller == null) return Unauthorized(new { message = "Meeting service authentication required." });
+            return Ok(new { approver = (await policies.Find(caller + ":" + organization))?.ApproverEmployee });
         }
 
         [HttpPut("access/approver")]
